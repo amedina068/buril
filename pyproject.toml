@@ -123,3 +123,5 @@ filterwarnings = ["error", "ignore::camoufox._warnings.LeakWarning"]
 [tool.coverage.run]
 branch = true
 source_pkgs = ["pyscrap"]
+# Measure the code that runs in a child process, for example the serve tests.
+patch = ["subprocess"]
