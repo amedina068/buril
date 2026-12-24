@@ -20,12 +20,14 @@ Tested on 2026-12-11.
 
 import asyncio
 import logging
+import os
+import secrets
 import time
 import warnings
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 from curl_cffi.requests import Cookies
 from playwright.async_api import Browser, BrowserContext, Page
@@ -51,9 +53,6 @@ from .fetch import (
     wrap_error,
 )
 from .guard import HOST_CACHE_MAX
-
-if TYPE_CHECKING:
-    from camoufox.async_api import AsyncCamoufox
 
 log = logging.getLogger("pyscrap.cloudflare")
 
@@ -144,7 +143,6 @@ def drop_proxy(proxy_id: int) -> None:
 
 # --- Camoufox -------------------------------------------------------------------
 
-_camoufox: "AsyncCamoufox | None" = None
 _browser: Browser | None = None
 _browser_lock = asyncio.Lock()
 _slots: asyncio.Semaphore | None = None
@@ -152,9 +150,11 @@ _egress: EgressProxy | None = None
 
 
 async def _get_browser() -> Browser:
-    global _camoufox, _browser, _egress
+    global _browser, _egress
     async with _browser_lock:
-        if _browser is None or not _browser.is_connected():
+        if _browser is None or not _browser.is_connected() or recycle.due(_browser):
+            if _browser:
+                recycle.retire(_browser)  # Also a browser that crashed, so its processes end.
             from camoufox.async_api import AsyncCamoufox
 
             # Playwright's service_workers option has no effect in Camoufox. WebRTC UDP
@@ -168,23 +168,31 @@ async def _get_browser() -> Browser:
                 _egress = _egress or await EgressProxy.start()
                 prefs |= _egress.firefox_prefs()
             # camoufox does not annotate the parameters of AsyncCamoufox.
-            _camoufox = AsyncCamoufox(  # type: ignore[no-untyped-call]
-                headless=True, humanize=True, firefox_user_prefs=prefs
+            mark = secrets.token_hex(8)
+            camoufox = AsyncCamoufox(  # type: ignore[no-untyped-call]
+                headless=True,
+                humanize=True,
+                firefox_user_prefs=prefs,
+                env={**os.environ, fetch.MARK: mark},
             )
             # With no persistent_context option, AsyncCamoufox launches a Browser.
-            _browser = cast(Browser, await _camoufox.__aenter__())
+            _browser = cast(Browser, await camoufox.__aenter__())
+            recycle.launched(_browser, partial(camoufox.__aexit__, None, None, None), mark)
         return _browser
 
 
+recycle = fetch.Recycle()
+
+
 async def close() -> None:
-    global _camoufox, _browser, _egress
+    global _browser, _egress
     # Hold the lock for the whole close, as fetch.close_browser does.
     # Each step runs, also after a step that fails. The first error goes to the caller.
     async with _browser_lock:
         steps: list[Callable[[], Awaitable[object]]] = []
         steps += [_egress.close] if _egress else []
-        steps += [partial(_camoufox.__aexit__, None, None, None)] if _camoufox else []
-        _camoufox = _browser = _egress = None
+        steps += [recycle.close]
+        _browser = _egress = None
         failed = None
         for step in steps:
             try:
@@ -210,8 +218,7 @@ async def browse(
     _slots = _slots or asyncio.Semaphore(settings().stealth_concurrency)
     await until(deadline, check_target, url)
 
-    async with slot(_slots, deadline):
-        browser = await fetch.ready(deadline, CHALLENGE, _get_browser)
+    async with slot(_slots, deadline), recycle.page(deadline, CHALLENGE, _get_browser) as browser:
         extra: dict[str, object] = (
             {"proxy": proxy.playwright(), "service_workers": "block"} if proxy else {}
         )
@@ -405,3 +412,4 @@ def reset_state() -> None:
     _solve_locks.clear()
     _slots = None
     _browser_lock = asyncio.Lock()
+    recycle.runs.clear()

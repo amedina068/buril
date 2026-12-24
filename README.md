@@ -172,6 +172,8 @@ Do not set `FORWARDED_ALLOW_IPS=*`. With `*`, any client can send a false `X-For
 | `PYSCRAP_BROWSER_CONCURRENCY` | `3` | Chromium pages at one time |
 | `PYSCRAP_STEALTH_CONCURRENCY` | `2` | Camoufox pages at one time |
 | `PYSCRAP_HTTP_CONCURRENCY` | `16` | Plain HTTP requests at one time |
+| `PYSCRAP_BROWSER_MAX_PAGES` | `200` | The pages of one browser. Then a new browser starts, and the old browser closes after its last page. `0` keeps the browser. |
+| `PYSCRAP_BROWSER_IDLE_SECONDS` | `300` | The seconds with no page before a browser closes. The next page starts it again. `0` keeps it open. |
 | `PYSCRAP_PER_HOST_INTERVAL` | `0.5` | The minimum seconds between two requests to one host |
 | `PYSCRAP_LOG_RETENTION_DAYS` | `14` | The days that the request log keeps a row |
 | `PYSCRAP_PROXY_CHECK_URL` | `https://api.ipify.org?format=json` | The URL of the proxy test |
