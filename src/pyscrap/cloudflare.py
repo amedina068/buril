@@ -372,6 +372,7 @@ async def fetch_plain(
         return result
 
     mark_stealth_host(host, proxy)
+    page = None
     async with slot(_solve_locks.setdefault((host, _exit(proxy)), asyncio.Lock()), deadline):
         # Another request can have solved the challenge while this one waited.
         if clearance_for(host, proxy) is None:
@@ -380,7 +381,9 @@ async def fetch_plain(
             if clearance_for(host, proxy) is None:
                 # Some targets set no cookie, but the browser can show the page.
                 return page
-    return await _http_with_clearance(url, host, headers, deadline, proxy)
+    result = await _http_with_clearance(url, host, headers, deadline, proxy)
+    # Cloudflare can challenge plain HTTP again. The browser page passed, so it goes back.
+    return page if page is not None and is_challenge(result) else result
 
 
 async def _http_with_clearance(

@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from fixtures.target import CHALLENGE
-from test_audit_cloudflare import FakePage, use_page
+from test_audit_cloudflare import FakePage, challenge_answer, use_page
 
 from pyscrap import cloudflare, fetch
 
@@ -71,3 +71,15 @@ async def test_the_clearance_and_the_request_cookies_go_in_one_cookie_line(echo)
     deadline = time.monotonic() + 5
     await cloudflare._http_with_clearance(url, "127.0.0.1", {"cookie": "a=1"}, deadline, None)
     assert lines == [["a=1; cf_clearance=c"]]
+
+
+async def test_the_camoufox_page_goes_back_when_the_kept_cookie_does_not_pass_http(monkeypatch):
+    # Cloudflare can challenge plain HTTP again, also with the new cf_clearance.
+    page = FakePage("<p>passed</p>")
+    page.context.cookie_list = [
+        {"name": "cf_clearance", "value": "c", "domain": "example.com", "expires": -1}
+    ]
+    use_page(monkeypatch, page)
+    monkeypatch.setattr(cloudflare, "fetch_http", challenge_answer)
+    result = await cloudflare.fetch_plain("http://example.com/", "example.com", {}, 5)
+    assert (result.status, result.text) == (200, "<p>passed</p>")
