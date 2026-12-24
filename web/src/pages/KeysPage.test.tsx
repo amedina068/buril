@@ -7,7 +7,7 @@ const row = { id: 1, name: 'ci <img src=x onerror=alert(1)>', prefix: 'psk_abcd'
   max_concurrency: null, created_at: '2026-12-01T10:00:00Z', revoked_at: null, last_used_at: null, used: 12 }
 const KEY = 'psk_abcdefghijklmnopqrstuvwxyz012345'
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
-const escape = () => fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+const escape = () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
 // A slow answer, as on a network, so the test can see the busy button.
 const slow = (fetch: ReturnType<typeof answers>, status: number, body: unknown) =>
   fetch.mockImplementationOnce(() => new Promise((done) =>
@@ -134,7 +134,9 @@ test('revoke needs a confirm, sends one request, announces the result and moves 
   await waitFor(() => expect(revoke.textContent).toBe('Revoking…'))
   expect([revoke.getAttribute('aria-disabled'), document.activeElement]).toEqual(['true', revoke])
   fireEvent.click(revoke)
-  await waitFor(() => expect(screen.queryByRole('button', { name: /^Revoke/ })).toBeNull())
+  // The dialog hides the page from queries by role. It closes after the list refresh.
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.queryByRole('button', { name: /^Revoke/ })).toBeNull()
   expect(screen.getByRole('status').textContent).toBe(`Key ${row.name} revoked.`)
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Keys' }))
   expect(fetch).toHaveBeenCalledTimes(3)

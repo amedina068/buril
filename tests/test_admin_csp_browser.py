@@ -65,6 +65,20 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
             for name in ("Playground", "Proxies", "Log", "Keys"):
                 await login.get_by_role("link", name=name).click()
                 await login.get_by_role("heading", name=name).wait_for()
+            # Each dialog. Base UI moves the focus, hides the page and locks the scroll.
+            await login.get_by_role("button", name="Create key").click()
+            await login.get_by_label("Name").fill("csp")
+            await login.get_by_role("button", name="Create", exact=True).click()
+            await login.get_by_role("dialog", name="Your new key").get_by_role("button", name="Done").click()
+            await login.get_by_role("button", name="Revoke csp").click()
+            await login.get_by_role("dialog", name="Revoke key").get_by_role("button", name="Cancel").click()
+            await login.get_by_role("link", name="Proxies").click()
+            await login.get_by_role("button", name="Add proxy").click()
+            await login.get_by_label("Label").fill("csp")
+            await login.get_by_label("Proxy URL").fill("http://user:example-pass@proxy.example.com:8080")
+            await login.get_by_role("dialog", name="Add proxy").get_by_role("button", name="Save").click()
+            await login.get_by_role("button", name="Delete csp").click()
+            await login.get_by_role("dialog", name="Delete proxy").get_by_role("button", name="Cancel").click()
             fonts = "document.fonts.ready.then((set) => [...set].filter((f) => f.status === 'loaded').length)"
             assert await login.evaluate(fonts) == 3
             await login.locator("label", has_text="Dark").click()

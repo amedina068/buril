@@ -77,7 +77,6 @@
   a:not([class]) { @apply underline underline-offset-2; }
   :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { @apply rounded-md border border-input bg-card px-2.5 py-1.5; }
   button:not([data-slot]) { @apply cursor-pointer rounded-md border border-input bg-card px-3 py-1.5 hover:bg-muted; }
-  dialog { @apply bg-card text-foreground; }
   #root > main { @apply mx-auto max-w-5xl p-4 sm:p-6; }
 }
 
@@ -101,7 +100,7 @@ textarea {
 }
 
 textarea,
-dialog input:not([type="checkbox"], [type="radio"]) {
+[aria-modal] input:not([type="checkbox"], [type="radio"]) {
   width: 100%;
 }
 
@@ -170,21 +169,10 @@ td .actions {
   flex-wrap: nowrap;
 }
 
-dialog {
-  box-sizing: border-box;
-  max-width: min(32rem, calc(100% - 2rem));
-  padding: 1.5rem;
-  border: none;
-  border-radius: 0.5rem;
-}
-
-dialog::backdrop {
-  background: rgb(0 0 0 / 0.5);
-}
-
-/* The page behind an open dialog does not scroll. */
-body:has(dialog[open]) {
-  overflow: hidden;
+/* The buttons of a dialog sit at the end of its last line. */
+[aria-modal] .actions {
+  justify-content: flex-end;
+  margin-top: 1.5rem;
 }
 
 /* On a touch screen, each target is 44 px high, and the input text is 16 px. */
