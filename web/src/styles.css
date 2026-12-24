@@ -1,54 +1,84 @@
-/* Tailwind without its preflight (the base layer), so the browser default styles stay. */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/preflight" layer(base);
 @import "tailwindcss/utilities" layer(utilities);
 @import "tw-animate-css";
 @import "./styles/shadcn.css";
 
+/* Latin only. Vite copies the three files to /assets, which the CSP allows. */
+@font-face { font-family: "Instrument Sans"; font-display: swap; font-weight: 400 700;
+  src: url("@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-display: swap; font-weight: 400;
+  src: url("@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-display: swap; font-weight: 100 900;
+  src: url("@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2") format("woff2"); }
+
+/* The system theme by default. data-theme on <html> overrides it. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) { @slot; }
+  @media (prefers-color-scheme: dark) { &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) { @slot; } }
+}
+
+@theme {
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+}
+
+@theme inline {
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-destructive: var(--garnet); --color-gold: var(--gold); --color-gold-ink: var(--gold-ink);
+  --color-jade: var(--jade); --color-amber: var(--amber); --color-garnet: var(--garnet);
+}
+
+/* "Hallmark": warm ink and paper, one brass accent. light-dark() picks the value of the
+   color-scheme. Each text color has 5.8:1 or more on the page and on a card. The state
+   colors (garnet, jade, amber) have 6:1 or more. --border is decorative. --input is 3.5:1. */
 :root {
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
   color-scheme: light dark;
-  /* The text, error and focus colors have a contrast of 6:1 or more on both backgrounds. */
-  --bg: light-dark(#ffffff, #121212);
-  --fg: light-dark(#1f2328, #e6edf3);
-  --error: light-dark(#b42318, #ff7b72);
-  --focus: light-dark(#1a56db, #8ab4f8);
+  --background: light-dark(oklch(0.985 0.004 85), oklch(0.17 0.008 70));
+  --foreground: light-dark(oklch(0.22 0.012 60), oklch(0.94 0.008 85));
+  --card: light-dark(oklch(1 0 0), oklch(0.205 0.009 70));
+  --muted: light-dark(oklch(0.955 0.006 85), oklch(0.24 0.009 70));
+  --muted-foreground: light-dark(oklch(0.50 0.014 70), oklch(0.72 0.012 80));
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --border: light-dark(oklch(0.90 0.008 80), oklch(0.30 0.008 70));
+  --input: light-dark(oklch(0.62 0.012 75), oklch(0.52 0.01 75));
+  --gold: light-dark(oklch(0.74 0.12 82), oklch(0.80 0.11 84));
+  --gold-ink: light-dark(oklch(0.50 0.095 78), oklch(0.80 0.11 84));
+  --ring: var(--gold-ink);
+  --garnet: light-dark(oklch(0.51 0.17 27), oklch(0.70 0.15 25));
+  --jade: light-dark(oklch(0.46 0.085 160), oklch(0.74 0.11 160));
+  --amber: light-dark(oklch(0.48 0.11 60), oklch(0.78 0.12 70));
   --shade: light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.3));
-  background: var(--bg);
-  color: var(--fg);
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
-body {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 1rem;
-  overflow-wrap: break-word;
-}
+@layer base {
+  *, ::before, ::after, ::backdrop { border-color: var(--border); }
+  body { @apply bg-background font-sans text-foreground antialiased; overflow-wrap: break-word; }
+  h1 { @apply mb-4 font-display text-4xl tracking-[-0.01em]; }
+  table { font-variant-numeric: tabular-nums; }
+  /* A solid outline, not a box-shadow ring, so it stays visible in forced-colors mode. */
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  /* The app moves the focus to a heading after a change of page. A heading is not a control. */
+  [tabindex="-1"]:focus { outline: none; }
 
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: center;
-}
-
-nav a[aria-current="page"] {
-  color: inherit;
-  font-weight: 700;
-  text-decoration-thickness: 3px;
-  text-underline-offset: 0.3em;
-}
-
-:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
-/* The app moves the focus to a heading or a box after a change of page. That element is not a
-   control, so it shows no ring. */
-[tabindex="-1"]:focus {
-  outline: none;
+  /* Compatibility for the old pages under preflight, until each page has its new design. */
+  h2 { @apply mt-6 mb-2 text-xl font-semibold; }
+  p, dl, pre, form, table { @apply my-4; }
+  dd { @apply ms-10; }
+  th, td { @apply border-b px-3 py-2 text-start; }
+  a:not([class]) { @apply underline underline-offset-2; }
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { @apply rounded-md border border-input bg-card px-2.5 py-1.5; }
+  button:not([data-slot]) { @apply cursor-pointer rounded-md border border-input bg-card px-3 py-1.5 hover:bg-muted; }
+  dialog { @apply bg-card text-foreground; }
+  #root > main { @apply mx-auto max-w-5xl p-4 sm:p-6; }
 }
 
 pre {
@@ -76,7 +106,7 @@ dialog input:not([type="checkbox"], [type="radio"]) {
 }
 
 [role="alert"] {
-  color: var(--error);
+  color: var(--garnet);
 }
 
 span[role="alert"] {
@@ -85,7 +115,7 @@ span[role="alert"] {
 }
 
 [aria-invalid="true"] {
-  border: 2px solid var(--error);
+  border: 2px solid var(--garnet);
 }
 
 /* A wide table scrolls in this box, and the page does not scroll sideways. A shade at a side of
@@ -94,8 +124,8 @@ span[role="alert"] {
 .table-scroll {
   overflow-x: auto;
   background:
-    linear-gradient(to right, var(--bg) 30%, transparent) left / 2rem 100% no-repeat local,
-    linear-gradient(to left, var(--bg) 30%, transparent) right / 2rem 100% no-repeat local,
+    linear-gradient(to right, var(--background) 30%, transparent) left / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--background) 30%, transparent) right / 2rem 100% no-repeat local,
     radial-gradient(farthest-side at 0 50%, var(--shade), transparent) left / 0.75rem 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%, var(--shade), transparent) right / 0.75rem 100% no-repeat scroll;
 }
@@ -169,7 +199,6 @@ body:has(dialog[open]) {
     min-width: 44px;
   }
 
-  nav a,
   label:has(> input[type="checkbox"]) {
     display: inline-flex;
     align-items: center;
