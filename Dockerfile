@@ -32,8 +32,9 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
-# Chromium and its libraries. Camoufox is a Firefox, so it needs the Firefox libraries.
-RUN playwright install --with-deps chromium \
+# Headless Playwright launches only the Chromium headless shell, so the full Chromium
+# is not in the image. Camoufox is a Firefox, so it needs the Firefox libraries.
+RUN playwright install --with-deps --only-shell chromium \
     && playwright install-deps firefox \
     && rm -rf /var/lib/apt/lists/*
 # Camoufox goes to the cache of the user that runs it. The fpgen model goes to

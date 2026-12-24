@@ -12,6 +12,12 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+def test_the_image_installs_only_the_chromium_headless_shell():
+    text = (ROOT / "Dockerfile").read_text()
+    assert "playwright install --with-deps --only-shell chromium" in text
+    assert "playwright install --with-deps chromium" not in text
+
+
 def test_dependabot_shows_browser_updates_in_their_own_pull_request():
     uv = (ROOT / ".github" / "dependabot.yml").read_text().split("package-ecosystem: uv", 1)[1]
     uv = uv.split("package-ecosystem:", 1)[0]
