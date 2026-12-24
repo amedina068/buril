@@ -1,0 +1,30 @@
+# The pages of the challenge canary (scripts/canary.py). Each page exists for scraper or
+# bot-check tests, and its robots.txt allows the path. A page passes when pyscrap answers
+# 200 and the page holds the `expect` text. The pages run in this order on one pyscrap.
+
+# The controls have no challenge. JavaScript writes the authors of the second page.
+[[page]]
+name = "plain control"
+url = "https://quotes.toscrape.com/"
+render_js = false
+expect = "Albert Einstein"
+
+[[page]]
+name = "render_js control"
+url = "https://quotes.toscrape.com/js/"
+render_js = true
+expect = '<small class="author">Albert Einstein</small>'
+
+# Chromium gets the challenge, then Camoufox solves it and keeps the cf_clearance cookie.
+[[page]]
+name = "Cloudflare challenge, render_js"
+url = "https://www.scrapingcourse.com/cloudflare-challenge"
+render_js = true
+expect = "You bypassed the Cloudflare challenge"
+
+# Plain HTTP sends the kept cookie.
+[[page]]
+name = "Cloudflare challenge, plain with the kept cookie"
+url = "https://www.scrapingcourse.com/cloudflare-challenge"
+render_js = false
+expect = "You bypassed the Cloudflare challenge"
