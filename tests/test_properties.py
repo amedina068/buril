@@ -18,16 +18,28 @@ FAST = settings(max_examples=200, deadline=1000, derandomize=True, database=None
 PAGE = """<html><head><title>T</title><script>var x = 1;</script></head><body>
 <h1 class="name">Name</h1><ul><li><a href="/p/1">One</a></li><li><a href="/p/2">Two</a></li></ul>
 </body></html>"""
-WORDS = ["h1", "a", "li", "a@href", "//a", "//li/a/@href", "count(//a)", "css", "xpath", "auto"]
-WORDS += ["item", "list", "html", "text", "@href", "selector", "output", "type", "clean"]
-leaves = st.none() | st.booleans() | st.integers() | st.floats() | st.text(max_size=12)
-json_values = st.recursive(
-    leaves | st.sampled_from(WORDS),
+# Most values are valid, so that a rule often reaches the deep code. A few are not.
+selectors = st.sampled_from(
+    ["h1", "a", "li", "ul li", "a@href", "//a", "//li/a/@href", "count(//a)", "a[", "//[", 5, None]
+)
+words = st.sampled_from(["auto", "css", "xpath", "item", "list", "html", "text", "@href", "@", 5])
+# A rule is a string or an object with the fields that ScrapingBee documents.
+rules = st.recursive(
+    selectors | st.text(max_size=8),
     lambda inner: (
-        st.lists(inner, max_size=3)
-        | st.dictionaries(st.sampled_from(WORDS) | st.text(max_size=6), inner, max_size=4)
+        st.lists(inner, max_size=2)
+        | st.dictionaries(st.text(max_size=4), inner, max_size=2)
+        | st.fixed_dictionaries(
+            {"selector": selectors},
+            optional={
+                "selector_type": words,
+                "type": words,
+                "output": words | st.dictionaries(st.text(max_size=4), inner, max_size=2),
+                "clean": st.booleans(),
+            },
+        )
     ),
-    max_leaves=20,
+    max_leaves=8,
 )
 URLS = st.sampled_from(["https://", "http://", "HTTP://", "ftp://", "", "https://u:p@"]).flatmap(
     lambda scheme: st.text(max_size=40).map(lambda rest: scheme + rest)
@@ -48,7 +60,7 @@ def test_params_parse_or_raise_param_error(params):
 
 
 @FAST
-@given(json_values | st.dictionaries(st.text(max_size=6), json_values, max_size=4))
+@given(rules | st.dictionaries(st.text(max_size=4), rules, max_size=3))
 def test_extract_returns_json_or_raises_rule_error(rules):
     try:
         out = extract(PAGE, rules, base_url="https://example.com/")
