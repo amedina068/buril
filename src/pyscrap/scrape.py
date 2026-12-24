@@ -173,6 +173,8 @@ async def _scrape(p: ScrapeParams, headers: dict[str, str], proxy: fetch.Proxy |
         "Spb-cost": "0",
         **SANDBOX,
     }
+    if p.ignored:
+        out_headers["Spb-ignored-params"] = ",".join(p.ignored)
 
     if p.rules is not None and 200 <= result.status < 300:
         if result.text is None:

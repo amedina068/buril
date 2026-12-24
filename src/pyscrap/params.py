@@ -1,18 +1,20 @@
 """Parse and check the query params of one scrape request.
 
 The scrape route and the playground both use parse_scrape_params().
-Unknown params are ignored.
+pyscrap ignores the params that it does not read. The answer lists them in Spb-ignored-params.
 """
 
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 from .guard import url_problem
 
-# This server does not support these ScrapingBee params.
+# This server does not support these ScrapingBee params. Most of them change the body format.
 UNSUPPORTED = (
+    "return_page_markdown",
     "screenshot",
     "screenshot_full_page",
     "screenshot_selector",
@@ -24,6 +26,12 @@ UNSUPPORTED = (
     "ai_query",
     "ai_extract_rules",
 )
+# The params that pyscrap reads. Spb-ignored-params lists the other params of a request.
+READ = {"api_key", "url", "extract_rules", "render_js", "forward_headers", "block_resources"}
+READ |= {"wait_for", "wait", "timeout", "country_code", "premium_proxy", "return_page_source"}
+READ |= set(UNSUPPORTED)
+# The cap of the Spb-ignored-params value, in characters.
+MAX_IGNORED = 1024
 
 
 class ParamError(Exception):
@@ -43,6 +51,8 @@ class ScrapeParams:
     timeout: float | None
     country_code: str
     premium_proxy: bool = False
+    # The names of the ignored params, percent-encoded so that each one is safe in a header.
+    ignored: tuple[str, ...] = ()
 
 
 # A flag or a denylisted param with one of these values is off.
@@ -66,6 +76,12 @@ def parse_scrape_params(params: Mapping[str, str]) -> ScrapeParams:
         if params.get(name, "").strip().lower() not in FALSY:
             raise ParamError(f"{name} is not supported by this server")
 
+    # ScrapingBee renders JavaScript by default. Clients depend on that default.
+    render_js = _flag(params.get("render_js"), default=True)
+    if render_js and _flag(params.get("return_page_source"), default=False):
+        message = "return_page_source is not supported with render_js. "
+        raise ParamError(message + "Use render_js=false to get the HTML before JavaScript runs")
+
     url = params.get("url")
     if not url:
         raise ParamError("The url parameter is required")
@@ -84,8 +100,7 @@ def parse_scrape_params(params: Mapping[str, str]) -> ScrapeParams:
     return ScrapeParams(
         url=url,
         rules=rules,
-        # ScrapingBee renders JavaScript by default. Clients depend on that default.
-        render_js=_flag(params.get("render_js"), default=True),
+        render_js=render_js,
         forward_headers=_flag(params.get("forward_headers"), default=False),
         block_resources=_flag(params.get("block_resources"), default=True),
         wait_for=params.get("wait_for") or None,
@@ -94,4 +109,17 @@ def parse_scrape_params(params: Mapping[str, str]) -> ScrapeParams:
         timeout=timeout / 1000 if timeout is not None and timeout >= 1000 else None,
         country_code=params.get("country_code", "").lower(),
         premium_proxy=_flag(params.get("premium_proxy"), default=False),
+        ignored=_ignored(params),
     )
+
+
+def _ignored(params: Mapping[str, str]) -> tuple[str, ...]:
+    """Return the names that pyscrap does not read, up to MAX_IGNORED characters in all."""
+    names: list[str] = []
+    size = 0
+    for name in (quote(n, safe="") for n in params if n not in READ):
+        size += len(name) + 1  # The comma between two names.
+        if size > MAX_IGNORED + 1:
+            break
+        names.append(name)
+    return tuple(names)
