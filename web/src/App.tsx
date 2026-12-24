@@ -122,7 +122,7 @@ function Shell({ path }: { path: string }) {
       </main>
       <footer className="mb-[calc(3.5rem+env(safe-area-inset-bottom))] border-t sm:mb-0">
         <div className={`${FRAME} flex flex-wrap items-center justify-between gap-4 py-4 text-sm text-muted-foreground`}>
-          <span>{PRODUCT_NAME}</span>
+          <span>{`${PRODUCT_NAME} ${__APP_VERSION__}`.trim()}</span>
           <ThemeGroup />
         </div>
       </footer>

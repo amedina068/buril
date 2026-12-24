@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { loadEnv, type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
@@ -10,6 +11,11 @@ import { PRODUCT_NAME } from './src/brand.ts'
 // changeOrigin stays false, so the browser Origin header gets to the CSRF check with no change.
 const target = loadEnv('development', '.', 'PYSCRAP_')['PYSCRAP_API'] || 'http://127.0.0.1:8080'
 const api = { target, changeOrigin: false }
+
+// The footer shows the version of the server. The Docker web stage copies pyproject.toml for it.
+const pyproject = fileURLToPath(new URL('../pyproject.toml', import.meta.url))
+const toml = existsSync(pyproject) ? readFileSync(pyproject, 'utf8') : ''
+const version = /^version = "(.+)"$/m.exec(toml)?.[1] ?? ''
 
 // The tab title before the app runs, and a preload of the UI font, so that the text does not jump.
 const head: Plugin = {
@@ -29,6 +35,7 @@ const head: Plugin = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), head, budget()],
+  define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
     outDir: '../src/pyscrap/static',
