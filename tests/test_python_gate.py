@@ -51,3 +51,7 @@ def test_the_gate_audits_the_locked_runtime_packages_and_skips_only_unfixed_advi
     assert "--ignore " not in text
     for advisory in re.findall(r"--ignore-until-fixed (\S+)", text):
         assert re.fullmatch(r"PYSEC-\d{4}-\d+", advisory)
+
+
+def test_the_gate_runs_pytest_in_python_dev_mode():
+    assert '\nPYTHONDEVMODE=1 uv run pytest -q -m "not browser" ' in gate()
