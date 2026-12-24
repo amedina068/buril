@@ -1,20 +1,25 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { FlaskConical, Globe, KeyRound, LogOut, ScrollText } from 'lucide-react'
 import { useEffect, useState, type MouseEvent } from 'react'
 import { checkSession, logout, setupStatus } from './api'
+import { PRODUCT_NAME } from './brand'
+import { Button } from './components/ui/button'
+import { Wordmark } from './components/Wordmark'
 import { KeysPage } from './pages/KeysPage'
 import { LoginPage, loginNext } from './pages/LoginPage'
 import { LogPage } from './pages/LogPage'
 import { PlaygroundPage } from './pages/PlaygroundPage'
 import { ProxiesPage } from './pages/ProxiesPage'
 import { SetupPage } from './pages/SetupPage'
+import { readTheme, saveTheme, type Theme } from './theme'
 import { focusHeading, navigate, useRoute } from './useRoute'
 
 // The route table of the shell. Each page has its own file.
 const pages = [
-  { path: '/keys', label: 'Keys', Page: KeysPage },
-  { path: '/playground', label: 'Playground', Page: PlaygroundPage },
-  { path: '/proxies', label: 'Proxies', Page: ProxiesPage },
-  { path: '/log', label: 'Log', Page: LogPage },
+  { path: '/keys', label: 'Keys', Icon: KeyRound, Page: KeysPage },
+  { path: '/playground', label: 'Playground', Icon: FlaskConical, Page: PlaygroundPage },
+  { path: '/proxies', label: 'Proxies', Icon: Globe, Page: ProxiesPage },
+  { path: '/log', label: 'Log', Icon: ScrollText, Page: LogPage },
 ]
 
 export function App() {
@@ -39,7 +44,7 @@ export function App() {
   const page = pages.find((page) => page.path === path)
   const title = needsSetup ? 'Set up' : path === '/login' ? 'Log in' : (page?.label ?? 'Not found')
   useEffect(() => {
-    document.title = `${title} · pyscrap`
+    document.title = `${title} · ${PRODUCT_NAME}`
   }, [title])
 
   // A failed refetch keeps the old data. Then the page stays, and no Retry page replaces it.
@@ -51,13 +56,29 @@ export function App() {
 }
 
 function Boot({ error, retry }: { error: Error | null; retry: () => void }) {
-  if (!error) return <p>Loading…</p>
+  // A fast start shows no text, so the screen does not blink.
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), 300)
+    return () => clearTimeout(timer)
+  }, [])
   return (
-    <p role="alert">
-      {error.message} <button type="button" onClick={() => retry()}>Retry</button>
-    </p>
+    <div className="grid min-h-dvh place-content-center justify-items-center gap-4 p-4">
+      <Wordmark />
+      {error ? (
+        <>
+          <p role="alert">{error.message}</p>
+          <Button variant="outline" onClick={() => retry()}>Try again</Button>
+        </>
+      ) : late && <p className="text-muted-foreground">Loading…</p>}
+    </div>
   )
 }
+
+// Below 640 px the nav is a tab bar at the bottom of the screen. It is the same element.
+const NAV = 'fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 border-t bg-background pb-[env(safe-area-inset-bottom)] sm:static sm:flex sm:self-stretch sm:border-0 sm:bg-transparent sm:p-0'
+const TAB = 'relative flex h-14 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-colors duration-120 hover:text-foreground aria-[current=page]:text-foreground sm:h-auto sm:flex-row sm:gap-2 sm:px-3 sm:text-sm after:absolute after:inset-x-3 after:top-0 after:h-0.5 aria-[current=page]:after:bg-gold-ink sm:after:top-auto sm:after:bottom-0'
+const FRAME = 'mx-auto w-full max-w-6xl px-4 sm:px-6'
 
 function Shell({ path }: { path: string }) {
   const client = useQueryClient()
@@ -71,25 +92,65 @@ function Shell({ path }: { path: string }) {
       navigate('/login')
     }, (e: Error) => setError(e.message))
   return (
-    <>
-      <header>
-        <nav aria-label="Main">
-          {pages.map(({ path: href, label }) => (
-            <a
-              key={href}
-              href={href}
-              aria-current={href === path ? 'page' : undefined}
-              onClick={follow}
-            >
-              {label}
-            </a>
-          ))}
-          <button type="button" onClick={logOut}>Log out on all devices</button>
-        </nav>
-        {error && <p role="alert">{error}</p>}
+    <div className="flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-10 border-b bg-background/90">
+        <div className={`${FRAME} flex h-14 items-center gap-6`}>
+          <Wordmark />
+          <nav aria-label="Main" className={NAV}>
+            {pages.map(({ path: href, label, Icon }) => (
+              <a key={href} href={href} className={TAB} onClick={follow}
+                aria-current={href === path ? 'page' : undefined}>
+                <Icon aria-hidden="true" className="size-5 sm:size-4" />
+                {label}
+              </a>
+            ))}
+          </nav>
+          <Button variant="ghost" className="ms-auto -me-2 text-muted-foreground hover:text-foreground max-sm:w-11 max-sm:px-0" onClick={logOut}>
+            <LogOut aria-hidden="true" />
+            <span className="max-sm:sr-only">Log out on all devices</span>
+          </Button>
+        </div>
+        {error && <p role="alert" className={FRAME}>{error}</p>}
       </header>
-      <main>{page ? <page.Page /> : <h1>Page not found</h1>}</main>
-    </>
+      <main className={`${FRAME} flex-1 pt-10 pb-16`}>
+        {page ? <page.Page /> : (
+          <>
+            <h1>Page not found</h1>
+            <p>This page does not exist. Go to <a href="/keys" onClick={follow}>Keys</a>.</p>
+          </>
+        )}
+      </main>
+      <footer className="mb-[calc(3.5rem+env(safe-area-inset-bottom))] border-t sm:mb-0">
+        <div className={`${FRAME} flex flex-wrap items-center justify-between gap-4 py-4 text-sm text-muted-foreground`}>
+          <span>{PRODUCT_NAME}</span>
+          <ThemeGroup />
+        </div>
+      </footer>
+    </div>
+  )
+}
+
+const THEMES: [Theme, string][] = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]
+
+/** Native radio inputs as a segmented control: no JS package and no popover. */
+function ThemeGroup() {
+  const [theme, setTheme] = useState(readTheme)
+  return (
+    <fieldset className="flex items-center gap-3">
+      <legend className="float-left">Theme</legend>
+      <span className="inline-flex rounded-full border bg-background p-0.5">
+        {THEMES.map(([value, label]) => (
+          <label key={value} className="cursor-pointer rounded-full px-3 py-1 transition-colors duration-120 hover:text-foreground has-checked:bg-muted has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring forced-colors:has-checked:underline pointer-coarse:py-2.5">
+            <input type="radio" name="theme" className="sr-only" checked={theme === value}
+              onChange={() => {
+                setTheme(value)
+                saveTheme(value)
+              }} />
+            {label}
+          </label>
+        ))}
+      </span>
+    </fieldset>
   )
 }
 

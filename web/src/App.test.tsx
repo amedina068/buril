@@ -1,6 +1,7 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, test } from 'vitest'
 import { App } from './App'
+import { PRODUCT_NAME } from './brand'
 import { answers, renderWithClient } from './testing'
 
 beforeEach(() => history.replaceState(null, '', '/keys'))
@@ -24,7 +25,7 @@ test('the shell marks the current page and follows the nav links', async () => {
   expect(await screen.findByRole('heading', { name: 'Log' })).toBeTruthy()
   expect(location.pathname).toBe('/log')
   expect(keys.getAttribute('aria-current')).toBeNull()
-  expect(document.title).toBe('Log · pyscrap')
+  expect(document.title).toBe(`Log · ${PRODUCT_NAME}`)
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Log' }))
 })
 
@@ -52,8 +53,8 @@ test('a failed background refetch of setup-status keeps the shell', async () => 
 test('a network failure shows a retry button', async () => {
   answers(null, READY, [204])
   renderWithClient(<App />)
-  expect((await screen.findByRole('alert')).textContent).toBe('Cannot reach the server. Retry')
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('Cannot reach the server.')
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByRole('heading', { name: 'Keys' })).toBeTruthy()
 })
 
@@ -72,4 +73,24 @@ test('a logged-in owner who opens the login page goes to Keys', async () => {
   renderWithClient(<App />)
   expect(await screen.findByRole('heading', { name: 'Keys' })).toBeTruthy()
   expect(location.pathname + location.search).toBe('/keys')
+})
+
+test('Not found has a link to Keys', async () => {
+  history.replaceState(null, '', '/nothing')
+  answers(READY, [204])
+  renderWithClient(<App />)
+  const main = (await screen.findByRole('heading', { name: 'Page not found' })).closest('main')!
+  fireEvent.click(within(main).getByRole('link', { name: 'Keys' }))
+  expect(await screen.findByRole('heading', { name: 'Keys' })).toBeTruthy()
+})
+
+test('the theme group sets the theme and keeps it', async () => {
+  answers(READY, [204], [200, []])
+  renderWithClient(<App />)
+  fireEvent.click(await screen.findByRole('radio', { name: 'Dark' }))
+  expect(document.documentElement.dataset['theme']).toBe('dark')
+  expect(localStorage.getItem('theme')).toBe('dark')
+  fireEvent.click(screen.getByRole('radio', { name: 'System' }))
+  expect(document.documentElement.dataset['theme']).toBeUndefined()
+  expect(localStorage.getItem('theme')).toBeNull()
 })

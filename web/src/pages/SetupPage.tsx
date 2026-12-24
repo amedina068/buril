@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { setup, setupStatus, type ApiError } from '../api'
+import { PRODUCT_NAME } from '../brand'
 import { useOnce } from '../useOnce'
 import { focusHeading, navigate } from '../useRoute'
 
@@ -61,7 +62,7 @@ export function SetupPage() {
   const invalid = Boolean(problem) || save.error?.field === 'password'
   return (
     <main>
-      <h1>Set up pyscrap</h1>
+      <h1>Set up {PRODUCT_NAME}</h1>
       {linkError ? (
         <p role="alert">{linkError}</p>
       ) : !check.data ? (

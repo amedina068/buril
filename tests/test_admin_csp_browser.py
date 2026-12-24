@@ -61,6 +61,15 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
             await login.get_by_role("button", name="Log in").click()
             await login.get_by_role("heading", name="Keys").wait_for()
 
+            # Each page of the shell, the self-hosted fonts, and the theme group.
+            for name in ("Playground", "Proxies", "Log", "Keys"):
+                await login.get_by_role("link", name=name).click()
+                await login.get_by_role("heading", name=name).wait_for()
+            fonts = "document.fonts.ready.then((set) => [...set].filter((f) => f.status === 'loaded').length)"
+            assert await login.evaluate(fonts) == 3
+            await login.locator("label", has_text="Dark").click()
+            assert await login.evaluate("document.documentElement.dataset.theme") == "dark"
+
             violations = [*await setup.evaluate("violations"), *await login.evaluate("violations")]
         finally:
             await browser.close()
