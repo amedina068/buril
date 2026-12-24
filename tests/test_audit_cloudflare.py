@@ -176,12 +176,13 @@ class Step:
 async def test_a_failed_close_step_does_not_skip_the_other_step(failing):
     calls: list[str] = []
     cloudflare._egress = Step("egress", calls, failing == "egress")
-    cloudflare._camoufox = Step("camoufox", calls, failing == "camoufox")
+    camoufox = Step("camoufox", calls, failing == "camoufox")
+    cloudflare.recycle.launched(camoufox, camoufox.run, "test")
     with pytest.raises(RuntimeError, match=failing):
         await cloudflare.close()
     assert calls == ["egress", "camoufox"]
     assert cloudflare._egress is None
-    assert cloudflare._camoufox is None
+    assert cloudflare.recycle.runs == {}
 
 
 # --- The page reads and the HTML cap ---------------------------------------------------

@@ -189,7 +189,8 @@ class FailingClose:
 
 async def test_a_failed_browser_close_still_stops_playwright(monkeypatch):
     calls: list[str] = []
-    monkeypatch.setattr(fetch, "_browser", FailingClose(calls))
+    browser = FailingClose(calls)
+    fetch.recycle.launched(browser, browser.close, "test")
     monkeypatch.setattr(fetch, "_playwright", FailingClose(calls))
     with pytest.raises(RuntimeError):
         await fetch.close_browser()

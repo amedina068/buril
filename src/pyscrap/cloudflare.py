@@ -20,12 +20,14 @@ Tested on 2026-12-11.
 
 import asyncio
 import logging
+import os
+import secrets
 import time
 import warnings
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 from curl_cffi.requests import Cookies
 from playwright.async_api import Browser, BrowserContext, Page
@@ -52,15 +54,16 @@ from .fetch import (
 )
 from .guard import HOST_CACHE_MAX
 
-if TYPE_CHECKING:
-    from camoufox.async_api import AsyncCamoufox
-
 log = logging.getLogger("pyscrap.cloudflare")
 
 # Camoufox warns that its canvas noise looks like a privacy-hardened Firefox.
 warnings.filterwarnings("ignore", message=".*Canvas and WebGL.*")
 
-MARKERS = ("Just a moment", "cf-chl", "challenge-platform", "Attention Required! | Cloudflare")
+TITLES = ("Just a moment", "Attention Required! | Cloudflare")
+MARKERS = (*TITLES, "cf-chl", "challenge-platform")
+# The HTML of a challenge page in any language. Cloudflare also adds a script under
+# /cdn-cgi/challenge-platform/scripts/ to a page that passed, so that path is not a marker.
+PAGE_MARKERS = ("cf-chl", "challenge-platform/h/")
 STEALTH_HOURS = 6
 DEFAULT_COOKIE_LIFE = 1800
 DIRECT = "direct"
@@ -140,7 +143,6 @@ def drop_proxy(proxy_id: int) -> None:
 
 # --- Camoufox -------------------------------------------------------------------
 
-_camoufox: "AsyncCamoufox | None" = None
 _browser: Browser | None = None
 _browser_lock = asyncio.Lock()
 _slots: asyncio.Semaphore | None = None
@@ -148,9 +150,11 @@ _egress: EgressProxy | None = None
 
 
 async def _get_browser() -> Browser:
-    global _camoufox, _browser, _egress
+    global _browser, _egress
     async with _browser_lock:
-        if _browser is None or not _browser.is_connected():
+        if _browser is None or not _browser.is_connected() or recycle.due(_browser):
+            if _browser:
+                recycle.retire(_browser)  # Also a browser that crashed, so its processes end.
             from camoufox.async_api import AsyncCamoufox
 
             # Playwright's service_workers option has no effect in Camoufox. WebRTC UDP
@@ -164,23 +168,31 @@ async def _get_browser() -> Browser:
                 _egress = _egress or await EgressProxy.start()
                 prefs |= _egress.firefox_prefs()
             # camoufox does not annotate the parameters of AsyncCamoufox.
-            _camoufox = AsyncCamoufox(  # type: ignore[no-untyped-call]
-                headless=True, humanize=True, firefox_user_prefs=prefs
+            mark = secrets.token_hex(8)
+            camoufox = AsyncCamoufox(  # type: ignore[no-untyped-call]
+                headless=True,
+                humanize=True,
+                firefox_user_prefs=prefs,
+                env={**os.environ, fetch.MARK: mark},
             )
             # With no persistent_context option, AsyncCamoufox launches a Browser.
-            _browser = cast(Browser, await _camoufox.__aenter__())
+            _browser = cast(Browser, await camoufox.__aenter__())
+            recycle.launched(_browser, partial(camoufox.__aexit__, None, None, None), mark)
         return _browser
 
 
+recycle = fetch.Recycle()
+
+
 async def close() -> None:
-    global _camoufox, _browser, _egress
+    global _browser, _egress
     # Hold the lock for the whole close, as fetch.close_browser does.
     # Each step runs, also after a step that fails. The first error goes to the caller.
     async with _browser_lock:
         steps: list[Callable[[], Awaitable[object]]] = []
         steps += [_egress.close] if _egress else []
-        steps += [partial(_camoufox.__aexit__, None, None, None)] if _camoufox else []
-        _camoufox = _browser = _egress = None
+        steps += [recycle.close]
+        _browser = _egress = None
         failed = None
         for step in steps:
             try:
@@ -206,8 +218,7 @@ async def browse(
     _slots = _slots or asyncio.Semaphore(settings().stealth_concurrency)
     await until(deadline, check_target, url)
 
-    async with slot(_slots, deadline):
-        browser = await fetch.ready(deadline, CHALLENGE, _get_browser)
+    async with slot(_slots, deadline), recycle.page(deadline, CHALLENGE, _get_browser) as browser:
         extra: dict[str, object] = (
             {"proxy": proxy.playwright(), "service_workers": "block"} if proxy else {}
         )
@@ -276,7 +287,11 @@ async def _wait_past_challenge(page: Page, deadline: float) -> None:
     # Check the title at least one time, also when the budget is spent.
     while True:
         title = await _read(page, deadline, CHALLENGE, page.evaluate, "document.title") or ""
-        if not any(marker in title for marker in MARKERS):
+        # A title in another language does not show the challenge, so read the HTML too.
+        # A page whose HTML stays unread past a good title is a timeout, not a challenge.
+        if not any(marker in title for marker in TITLES) and not _looks_like_challenge(
+            await _read(page, deadline, TIMEOUT, page.content)
+        ):
             return
         left = deadline - time.monotonic()
         if left <= 0:
@@ -301,7 +316,7 @@ async def _read[*Ts, T](
 
 
 def _looks_like_challenge(html: str) -> bool:
-    return any(marker in html[:50000] for marker in MARKERS)
+    return any(marker in html[:50000] for marker in (*TITLES, *PAGE_MARKERS))
 
 
 def _is_cloudflare(name: str) -> bool:
@@ -375,9 +390,14 @@ async def _http_with_clearance(
     if clearance is None:
         return await fetch_http(url, headers, timeout, proxy=proxy)
     merged = {**headers, "User-Agent": clearance.user_agent}
-    # With a domain, curl sends the cookies only to that domain, not to each redirect hop.
     cookies = Cookies()
-    for name, value in clearance.cookies.items():
+    if forwarded := next((k for k in headers if k.lower() == "cookie"), None):
+        # curl sends the cookies of a jar on a second Cookie line. One line goes, and
+        # only to the origin of url, as the forwarded headers do.
+        pairs = (f"{name}={value}" for name, value in clearance.cookies.items())
+        merged[forwarded] = "; ".join((headers[forwarded], *pairs))
+    for name, value in {} if forwarded else clearance.cookies.items():
+        # With a domain, curl sends the cookies only to that domain, not to each redirect hop.
         cookies.set(name, value, domain=clearance.domain)
     return await fetch_http(
         url, merged, timeout, cookies=cookies, impersonate="firefox", proxy=proxy
@@ -392,3 +412,4 @@ def reset_state() -> None:
     _solve_locks.clear()
     _slots = None
     _browser_lock = asyncio.Lock()
+    recycle.runs.clear()

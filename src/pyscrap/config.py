@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     # Camoufox pages open at one time. Camoufox opens only for a Cloudflare challenge.
     stealth_concurrency: int = Field(2, ge=1)
     http_concurrency: int = Field(16, ge=1)
+    # Launch a new browser after this many pages, to give back the memory. 0 never recycles.
+    browser_max_pages: int = Field(200, ge=0)
+    # Close a browser that has no page open for this many seconds. 0 keeps it open.
+    browser_idle_seconds: float = Field(300.0, ge=0)
 
     # The minimum time between two requests to the same target host.
     per_host_interval: float = Field(0.5, ge=0)

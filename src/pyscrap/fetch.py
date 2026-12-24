@@ -2,10 +2,15 @@
 
 import asyncio
 import contextlib
+import logging
+import os
 import re
+import secrets
+import signal
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol, cast
 from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
 
@@ -36,6 +41,9 @@ from .guard import (  # noqa: F401 (re-exports)
     resolve_public,
 )
 from .guard import ForbiddenTarget as ForbiddenTarget  # noqa: PLC0414 - a re-export for mypy
+from .redact import redact
+
+log = logging.getLogger("pyscrap.fetch")
 
 MAX_REDIRECTS = 10
 # A larger target body is a fetch error. Each redirect hop has this cap.
@@ -190,13 +198,7 @@ async def within[C: _Closable](
 ) -> C:
     """Await a browser step that has no timeout. A page or context that comes too late is closed."""
     timeout = ms_left(deadline, kind) / 1000  # Past the deadline, the step does not start.
-    task = asyncio.ensure_future(step(*args, **kwargs))
-    done, _ = await asyncio.wait([task], timeout=timeout)
-    if not done:
-        _keep(task)
-        task.add_done_callback(_close_late)
-        raise FetchError("the request deadline passed", kind)
-    return task.result()
+    return await _bounded(asyncio.ensure_future(step(*args, **kwargs)), timeout, kind, _close_late)
 
 
 def _close_late[C: _Closable](task: asyncio.Future[C]) -> None:
@@ -208,13 +210,28 @@ def _close_late[C: _Closable](task: asyncio.Future[C]) -> None:
 async def ready[T](deadline: float, kind: str, get_browser: Callable[[], Awaitable[T]]) -> T:
     """Wait for the shared browser until `deadline`. A late cold launch goes on for the next request."""
     timeout = ms_left(deadline, kind) / 1000
-    task = asyncio.ensure_future(get_browser())
-    done, _ = await asyncio.wait([task], timeout=timeout)
+    return await _bounded(asyncio.ensure_future(get_browser()), timeout, kind, _read_error)
+
+
+async def _bounded[T](
+    task: asyncio.Future[T], timeout: float, kind: str, late: Callable[[asyncio.Future[T]], object]
+) -> T:
+    """Await `task` until `timeout`. After a timeout or a cancel, the task goes on, and `late` gets it."""
+    _keep(task)
+    try:
+        done, _ = await asyncio.wait([task], timeout=timeout)
+    except asyncio.CancelledError:
+        task.add_done_callback(late)
+        raise
     if not done:
-        _keep(task)
-        task.add_done_callback(lambda t: t.cancelled() or t.exception())
+        task.add_done_callback(late)
         raise FetchError("the request deadline passed", kind)
     return task.result()
+
+
+def _read_error(task: asyncio.Future[Any]) -> None:
+    """Read the error of a late task, so that asyncio does not log it with a traceback."""
+    _ = task.cancelled() or task.exception()
 
 
 # The steps that go on after a deadline. The event loop keeps only a weak reference to a task.
@@ -413,6 +430,152 @@ def is_text(content_type: str) -> bool:
     return ct == "" or ct.startswith("text/") or "json" in ct or "xml" in ct or "javascript" in ct
 
 
+# --- Browser recycle ----------------------------------------------------------
+
+# A launch puts MARK=<id> in the browser environment and command line, to find its processes.
+MARK, CLOSE_SECONDS = "PYSCRAP_BROWSER", 10
+_MARKED = re.compile(rb"PYSCRAP_BROWSER=(\w+)")
+Row = tuple[int, int, int]  # A process: pid, start time, RSS bytes.
+
+
+def _stat(pid: int) -> list[bytes]:
+    """The fields of /proc/<pid>/stat after the process name."""
+    return Path(f"/proc/{pid}/stat").read_bytes().rsplit(b")", 1)[1].split()
+
+
+def browser_processes() -> dict[str, list[Row]] | None:
+    """Group the processes by browser mark. "server" is this process. None without /proc.
+
+    A process belongs to a mark when its command line or environment holds the mark, or
+    when its parent belongs to it.
+    """
+    if not Path("/proc/self/stat").exists():
+        return None
+    page = os.sysconf("SC_PAGE_SIZE")
+    parents: dict[int, int] = {}
+    rows: dict[int, Row] = {}
+    marks = {os.getpid(): "server"}
+    for pid in (int(entry.name) for entry in Path("/proc").iterdir() if entry.name.isdigit()):
+        try:
+            fields = _stat(pid)
+            parents[pid], rows[pid] = int(fields[1]), (pid, int(fields[19]), int(fields[21]) * page)
+            text = b"".join(
+                Path(f"/proc/{pid}/{name}").read_bytes() for name in ("cmdline", "environ")
+            )
+        except (OSError, IndexError, ValueError):  # The process ended, or another user owns it.
+            continue
+        if found := _MARKED.search(text):
+            marks.setdefault(pid, found[1].decode())
+    groups: dict[str, list[Row]] = {}
+    for pid, row in rows.items():
+        owner = pid
+        while owner not in marks and owner in parents:
+            owner = parents[owner]
+        if owner in marks:
+            groups.setdefault(marks[owner], []).append(row)
+    return groups
+
+
+def _kill(rows: list[Row]) -> None:
+    """Kill each process that still runs. A pid with another start time is another process."""
+    for pid, start, _ in rows:
+        with contextlib.suppress(OSError, IndexError, ValueError):
+            if int(_stat(pid)[19]) == start:
+                os.kill(pid, signal.SIGKILL)
+
+
+@dataclass(eq=False)
+class _Run:
+    """One launched browser."""
+
+    stop: Callable[[], Awaitable[object]]
+    mark: str
+    pages: int = 0
+    open: int = 0
+    due: bool = False  # It takes no new page, and it closes after its last page.
+
+
+class Recycle:
+    """Close a shared browser after `browser_max_pages` pages, or when it is idle.
+
+    A browser that is due takes no new page and closes when its last page ends. No
+    request waits for another request, so a cancelled request cannot block a recycle.
+    """
+
+    def __init__(self) -> None:
+        self.runs: dict[Browser, _Run] = {}
+        self.timer: asyncio.TimerHandle | None = None
+
+    def launched(self, browser: Browser, stop: Callable[[], Awaitable[object]], mark: str) -> None:
+        self.runs[browser] = _Run(stop, mark)
+        self._idle(browser)
+
+    def due(self, browser: Browser) -> bool:
+        """Return True when `browser` must not take a new page."""
+        return browser not in self.runs or self.runs[browser].due
+
+    @contextlib.asynccontextmanager
+    async def page(
+        self, deadline: float, kind: str, get: Callable[[], Awaitable[Browser]]
+    ) -> AsyncIterator[Browser]:
+        """Lend the browser of `get` for one page. Wait for a launch only until `deadline`."""
+        browser = await ready(deadline, kind, get)
+        run = self.runs.get(browser)  # A test double of a browser has no run.
+        if run:
+            run.pages, run.open = run.pages + 1, run.open + 1
+            if self.timer:
+                self.timer.cancel()
+            if 0 < settings().browser_max_pages <= run.pages:
+                self.retire(browser)
+        try:
+            yield browser
+        finally:
+            if run:
+                run.open -= 1
+                if run.open == 0:
+                    self.retire(browser) if run.due else self._idle(browser)
+
+    def _idle(self, browser: Browser) -> None:
+        if self.timer:
+            self.timer.cancel()
+        if seconds := settings().browser_idle_seconds:
+            self.timer = asyncio.get_running_loop().call_later(seconds, self.retire, browser)
+
+    def retire(self, browser: Browser) -> None:
+        """Take no new page on `browser`. Close it when it has no page open."""
+        if (run := self.runs.get(browser)) is None:
+            return
+        run.due = True
+        if run.open == 0:
+            del self.runs[browser]
+            _keep(asyncio.ensure_future(self._stop_or_log(run)))
+
+    @staticmethod
+    async def _stop(run: _Run) -> None:
+        """Close the browser. Then kill each of its processes that still runs."""
+        rows = ((await asyncio.to_thread(browser_processes)) or {}).get(run.mark, [])
+        try:
+            async with asyncio.timeout(CLOSE_SECONDS):
+                await run.stop()
+        finally:
+            await asyncio.to_thread(_kill, rows)
+
+    async def _stop_or_log(self, run: _Run) -> None:
+        try:
+            await self._stop(run)
+        except Exception as exc:  # noqa: BLE001 - a background step has no caller
+            log.warning("browser close failed: %s", redact(str(exc).split("\n", 1)[0]))
+
+    async def close(self) -> None:
+        """Close each browser now, also with a page open. The first error goes to the caller."""
+        if self.timer:
+            self.timer.cancel()
+        runs, self.runs = list(self.runs.values()), {}
+        errors = await asyncio.gather(*map(self._stop, runs), return_exceptions=True)
+        if failed := next((e for e in errors if e), None):
+            raise failed
+
+
 # --- Chromium -----------------------------------------------------------------
 
 _playwright: Playwright | None = None
@@ -426,7 +589,9 @@ CONTEXT = {"locale": "en-US", "service_workers": "block"}
 async def _get_browser() -> Browser:
     global _playwright, _browser, _egress
     async with _browser_lock:
-        if _browser is None or not _browser.is_connected():
+        if _browser is None or not _browser.is_connected() or recycle.due(_browser):
+            if _browser:
+                recycle.retire(_browser)  # Also a browser that crashed, so its processes end.
             # WebRTC UDP does not go through a proxy, so WebRTC sends no UDP at all.
             # Full Chromium reads only the first switch. The Playwright headless shell
             # reads only the second switch. Each build ignores the other switch.
@@ -442,10 +607,17 @@ async def _get_browser() -> Browser:
                     "--proxy-bypass-list=<-loopback>",
                 ]
             _playwright = _playwright or await async_playwright().start()
+            mark = secrets.token_hex(8)
             _browser = await _playwright.chromium.launch(
-                executable_path=settings().chromium_path or None, args=args
+                executable_path=settings().chromium_path or None,
+                args=[*args, f"--{MARK}={mark}"],
+                env={**os.environ, MARK: mark},
             )
+            recycle.launched(_browser, _browser.close, mark)
         return _browser
+
+
+recycle = Recycle()
 
 
 async def close_browser() -> None:
@@ -456,7 +628,7 @@ async def close_browser() -> None:
     async with _browser_lock:
         steps: list[Callable[[], Awaitable[None]]] = []
         steps += [_egress.close] if _egress else []
-        steps += [_browser.close] if _browser else []
+        steps += [recycle.close]
         steps += [_playwright.stop] if _playwright else []
         _browser = _playwright = _egress = None
         failed = None
@@ -483,8 +655,10 @@ async def fetch_browser(
     _browser_slots = _browser_slots or asyncio.Semaphore(settings().browser_concurrency)
     await until(deadline, check_target, url)
 
-    async with slot(_browser_slots, deadline):
-        browser = await ready(deadline, TIMEOUT, _get_browser)
+    async with (
+        slot(_browser_slots, deadline),
+        recycle.page(deadline, TIMEOUT, _get_browser) as browser,
+    ):
         options: dict[str, object] = dict(CONTEXT)
         if proxy:
             options["proxy"] = proxy.playwright()
@@ -730,3 +904,4 @@ def reset_state() -> None:
     _host_last.clear()
     _http_slots = _browser_slots = None
     _browser_lock = asyncio.Lock()
+    recycle.runs.clear()

@@ -255,7 +255,14 @@ async def _playwright_chromium() -> str:
 
 
 def chromium_present(config: Settings) -> bool:
-    return Path(config.chromium_path or asyncio.run(_playwright_chromium())).exists()
+    """Find the binary that a launch uses: the set path, else the headless shell of the build."""
+    if config.chromium_path:
+        return Path(config.chromium_path).exists()
+    # Playwright names the full Chromium, <root>/chromium-<build>/<dir>/chrome.
+    full = Path(asyncio.run(_playwright_chromium()))
+    build = full.parents[1].name.rpartition("-")[2]
+    shell = f"chromium_headless_shell-{build}/*/chrome-headless-shell*"
+    return any(full.parents[2].glob(shell))
 
 
 def camoufox_present() -> bool:
