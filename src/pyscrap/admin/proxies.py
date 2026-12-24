@@ -3,7 +3,7 @@
 import ipaddress
 import json
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager, suppress
 from typing import TypedDict
 
@@ -76,7 +76,7 @@ async def list_all(request: Request) -> list[proxies.ProxyRow]:
 
 
 @contextmanager
-def _url_errors() -> Iterator[None]:
+def _url_errors() -> Generator[None]:
     try:
         yield
     except proxies.ProxyURLError as exc:

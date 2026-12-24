@@ -9,7 +9,7 @@ import hmac
 import logging
 import sqlite3
 from collections import Counter
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from functools import partial
 from pathlib import Path
@@ -48,27 +48,30 @@ def boot(settings: Settings) -> Path:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # serve boots first, so that a failure exits with a clear message. Each step is
     # idempotent. The boot here lets a test client or a bare uvicorn start the app.
     settings = config.of_app(app)
     app.state.db = db.Database(boot(settings))
     app.state.session_key = keyfile.session_key(keyfile.load_secret_key(settings.data_dir))
     requestlog.start(app.state.db)
-    yield
-    # uvicorn stops new requests before this point. A step that fails does not stop the
-    # next steps, so the log drain always runs. The database closes last.
-    steps: dict[str, Callable[[], Awaitable[None]]] = {
-        "chromium close": fetch.close_browser,
-        "camoufox close": cloudflare.close,
-        "log drain": lambda: requestlog.stop(timeout=5),
-    }
-    for name, step in steps.items():
-        try:
-            await step()
-        except Exception as exc:  # noqa: BLE001 - a failed step must not stop the next steps
-            log.error("shutdown: %s failed: %s", name, _reason(exc))
-    app.state.db.close()
+    try:
+        yield
+    finally:
+        # uvicorn stops new requests before this point. The steps also run when the server
+        # throws into the lifespan. A step that fails does not stop the next steps, so the
+        # log drain always runs. The database closes last.
+        steps: dict[str, Callable[[], Awaitable[None]]] = {
+            "chromium close": fetch.close_browser,
+            "camoufox close": cloudflare.close,
+            "log drain": lambda: requestlog.stop(timeout=5),
+        }
+        for name, step in steps.items():
+            try:
+                await step()
+            except Exception as exc:  # noqa: BLE001 - a failed step must not stop the next steps
+                log.error("shutdown: %s failed: %s", name, _reason(exc))
+        app.state.db.close()
 
 
 def limit_admin_body(app: ASGIApp) -> ASGIApp:
