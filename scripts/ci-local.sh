@@ -82,3 +82,6 @@ elif docker info >/dev/null 2>&1; then
 else
   missing actionlint workflow
 fi
+
+# The workflow security audit. It runs offline, so it needs no token.
+uv run zizmor --offline .github

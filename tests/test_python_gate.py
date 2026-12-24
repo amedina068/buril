@@ -55,3 +55,9 @@ def test_the_gate_audits_the_locked_runtime_packages_and_skips_only_unfixed_advi
 
 def test_the_gate_runs_pytest_in_python_dev_mode():
     assert '\nPYTHONDEVMODE=1 uv run pytest -q -m "not browser" ' in gate()
+
+
+def test_the_gate_audits_the_workflows_offline_with_a_pinned_zizmor():
+    assert "\nuv run zizmor --offline .github\n" in gate()
+    dev = pyproject()["dependency-groups"]["dev"]
+    assert any(re.fullmatch(r"zizmor==[\d.]+", name) for name in dev)
