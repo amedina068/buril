@@ -30,6 +30,7 @@ build-backend = "uv_build"
 dev = [
     "httpx>=0.29.0",
     "httpx2==2.18.1",
+    "hypothesis==6.170.40",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
@@ -50,8 +51,13 @@ exclude-newer = "7 days"
 line-length = 100
 
 [tool.ruff.lint]
+# Only the preview rules that extend-select names run. Other preview rules stay off.
+preview = true
+explicit-preview-rules = true
+# RUF075: a context manager must run its exit code when the body raises.
+extend-select = ["RUF075", "UP052"]
 select = [
-    "E", "W", "F", "I", "UP", "B", "A", "ARG", "ASYNC", "BLE", "C4", "C90", "D", "DTZ",
+    "E", "W", "F", "I", "UP", "B", "A", "ANN401", "ARG", "ASYNC", "BLE", "C4", "C90", "D", "DTZ",
     "ERA", "EXE", "FAST", "FBT", "FLY", "FURB", "G", "ICN", "INP", "ISC", "LOG", "N",
     "PERF", "PGH", "PIE", "PL", "PT", "PTH", "PYI", "RET", "RSE", "RUF", "S", "SIM",
     "SLOT", "T10", "T20", "TID", "TRY", "YTT",
@@ -74,7 +80,7 @@ convention = "pep257"
 "scripts/**" = ["INP001", "T201"]
 "src/pyscrap/cli.py" = ["T201", "PLC0415"]
 "src/pyscrap/cloudflare.py" = ["PLC0415", "PLW0603"]
-"src/pyscrap/fetch.py" = ["PLW0603"]
+"src/pyscrap/fetch.py" = ["PLW0603", "UP052"]
 "src/pyscrap/requestlog.py" = ["PLW0603"]
 
 [tool.mypy]
@@ -82,7 +88,11 @@ files = ["src"]
 strict = true
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
-enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
+enable_error_code = [
+    "ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined",
+    "explicit-override", "mutable-override", "unused-awaitable", "exhaustive-match",
+    "redundant-self", "deprecated", "unimported-reveal",
+]
 
 [[tool.mypy.overrides]]
 module = ["lxml.*"]
@@ -114,3 +124,5 @@ filterwarnings = ["error", "ignore::camoufox._warnings.LeakWarning"]
 [tool.coverage.run]
 branch = true
 source_pkgs = ["pyscrap"]
+# Measure the code that runs in a child process, for example the serve tests.
+patch = ["subprocess"]

@@ -25,7 +25,7 @@ uv run ruff format --check
 uv run mypy
 # Branch coverage of src/pyscrap without the browser tests. The floor is the measured value.
 # Python dev mode adds the asyncio debug checks and the memory allocator checks.
-PYTHONDEVMODE=1 uv run pytest -q -m "not browser" -n auto --cov --cov-report=term:skip-covered --cov-fail-under=91
+PYTHONDEVMODE=1 uv run pytest -q -m "not browser" -n auto --cov --cov-report=term:skip-covered --cov-fail-under=92
 
 # The admin web app. If node is missing, the Python gate still runs.
 if command -v npm >/dev/null; then

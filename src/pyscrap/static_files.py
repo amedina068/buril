@@ -2,6 +2,7 @@
 
 import logging
 from pathlib import Path, PurePosixPath
+from typing import override
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
@@ -26,6 +27,7 @@ INDEX_HEADERS = {
 class _Assets(StaticFiles):
     """The Vite assets. Their names contain a content hash, so they never change."""
 
+    @override
     async def get_response(self, path: str, scope: Scope) -> Response:
         response = await super().get_response(path, scope)
         response.headers["X-Content-Type-Options"] = "nosniff"

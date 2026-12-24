@@ -5,7 +5,7 @@ import re
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from importlib import resources
@@ -47,7 +47,7 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 @contextmanager
-def _immediate(conn: sqlite3.Connection) -> Iterator[None]:
+def _immediate(conn: sqlite3.Connection) -> Generator[None]:
     """One BEGIN IMMEDIATE transaction. Any error, also in COMMIT, rolls it back."""
     conn.execute("BEGIN IMMEDIATE")
     try:
