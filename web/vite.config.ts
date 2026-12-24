@@ -1,4 +1,6 @@
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { fileURLToPath } from 'node:url'
 import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 
@@ -8,7 +10,8 @@ const target = loadEnv('development', '.', 'PYSCRAP_')['PYSCRAP_API'] || 'http:/
 const api = { target, changeOrigin: false }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
     outDir: '../src/pyscrap/static',
     emptyOutDir: true,
@@ -23,6 +26,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['src/setupTests.ts'],
+    // The shadcn components are copied code. Lint and tsc check them, but the coverage floor does not.
+    coverage: { exclude: ['src/components/ui/**'] },
     // jsdom with coverage is slow on a busy machine. 5 s timed out at a load of 40 on 12 cores.
     testTimeout: 20_000,
   },

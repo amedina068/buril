@@ -1,3 +1,10 @@
+/* Tailwind without its preflight (the base layer), so the browser default styles stay. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/utilities" layer(utilities);
+@import "tw-animate-css";
+@import "./styles/shadcn.css";
+
 :root {
   font-family: system-ui, sans-serif;
   line-height: 1.5;
