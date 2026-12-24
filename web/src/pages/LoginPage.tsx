@@ -1,7 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { Info } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { login, type ApiError } from '../api'
 import { PRODUCT_NAME } from '../brand'
+import { Alert } from '../components/ui/alert'
+import { Button } from '../components/ui/button'
+import { Field, FieldError } from '../components/ui/field'
+import { Input } from '../components/ui/input'
+import { Label } from '../components/ui/label'
+import { Wordmark } from '../components/Wordmark'
 import { useOnce } from '../useOnce'
 import { focusHeading, navigate, safeNext } from '../useRoute'
 
@@ -29,25 +36,47 @@ export function LoginPage() {
     onError: () => field.current?.focus(),
   })
   return (
-    <main>
-      <h1>Log in to {PRODUCT_NAME}</h1>
-      {expired && <p role="status">Your session ended. Log in again.</p>}
+    <AuthLayout title={`Log in to ${PRODUCT_NAME}`} intro="Use the owner password of this server.">
+      {expired && (
+        <Alert role="status" className="mb-6">
+          <Info aria-hidden="true" />
+          Your session ended. Log in again.
+        </Alert>
+      )}
       <form
-        className="stack"
+        className="my-0 flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault()
           once(() => enter.mutateAsync())
         }}
       >
-        <label htmlFor="password">Password</label>
-        <input id="password" ref={field} type="password" autoComplete="current-password"
-          value={password} onChange={(event) => setPassword(event.target.value)}
-          aria-invalid={enter.error?.field === 'password' || undefined}
-          aria-describedby={enter.error ? 'login-error' : undefined} />
-        {enter.error && <p id="login-error" role="alert">{enter.error.message}</p>}
-        <button type="submit" disabled={enter.isPending}>Log in</button>
+        <Field>
+          <Label htmlFor="password">Password</Label>
+          <Input id="password" ref={field} type="password" autoComplete="current-password"
+            value={password} onChange={(event) => setPassword(event.target.value)}
+            aria-invalid={enter.error?.field === 'password' || undefined}
+            aria-describedby={enter.error ? 'login-error' : undefined} />
+          {enter.error && <FieldError id="login-error">{enter.error.message}</FieldError>}
+        </Field>
+        <Button type="submit" disabled={enter.isPending} className="h-10 w-full">Log in</Button>
       </form>
-      <p>Forgot the password? Run <code>{PRODUCT_NAME} owner:reset</code> on the server.</p>
+      <p className="mt-8 mb-0 text-sm text-muted-foreground">
+        Forgot the password? Run <code className="font-mono text-foreground">{PRODUCT_NAME} owner:reset</code> on the server.
+      </p>
+    </AuthLayout>
+  )
+}
+
+/** The frame of the pages before the login: the mark, the title and one line that tells what to do. */
+export function AuthLayout({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
+  return (
+    <main className="grid min-h-dvh place-items-center px-4 py-12">
+      <div className="w-full max-w-sm">
+        <Wordmark />
+        <h1 className="mt-10 mb-2">{title}</h1>
+        <p className="mt-0 mb-8 text-muted-foreground">{intro}</p>
+        {children}
+      </div>
     </main>
   )
 }

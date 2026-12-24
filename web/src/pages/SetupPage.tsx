@@ -1,9 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CircleAlert } from 'lucide-react'
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { setup, setupStatus, type ApiError } from '../api'
 import { PRODUCT_NAME } from '../brand'
+import { Alert } from '../components/ui/alert'
+import { Button } from '../components/ui/button'
+import { Checkbox } from '../components/ui/checkbox'
+import { Field, FieldDescription, FieldError } from '../components/ui/field'
+import { Input } from '../components/ui/input'
+import { Label } from '../components/ui/label'
 import { useOnce } from '../useOnce'
 import { focusHeading, navigate } from '../useRoute'
+import { AuthLayout } from './LoginPage'
 
 // The tab keeps the token, so that a reload keeps the form. Storage can be blocked.
 const TOKEN_KEY = 'pyscrap-setup-token'
@@ -61,33 +69,33 @@ export function SetupPage() {
   const error = problem || save.error?.message
   const invalid = Boolean(problem) || save.error?.field === 'password'
   return (
-    <main>
-      <h1>Set up {PRODUCT_NAME}</h1>
+    <AuthLayout title={`Set up ${PRODUCT_NAME}`} intro="Choose the owner password of this server.">
       {linkError ? (
-        <p role="alert">{linkError}</p>
+        <Alert variant="destructive" role="alert">
+          <CircleAlert aria-hidden="true" />
+          {linkError}
+        </Alert>
       ) : !check.data ? (
-        <p>Loading…</p>
+        <p className="my-0 text-muted-foreground">Loading…</p>
       ) : (
-        <form className="stack" onSubmit={submit} noValidate>
-          <label htmlFor="password">Owner password</label>
-          <input id="password" ref={field} type={shown ? 'text' : 'password'}
-            autoComplete="new-password" value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            aria-invalid={invalid || undefined}
-            aria-describedby={error ? 'password-rule password-error' : 'password-rule'} />
-          <p id="password-rule">Use 12 to 1024 characters.</p>
-          <label>
-            <input
-              type="checkbox"
-              checked={shown}
-              onChange={(event) => setShown(event.target.checked)}
-            />
-            Show password
-          </label>
-          {error && <p id="password-error" role="alert">{error}</p>}
-          <button type="submit" disabled={save.isPending}>Save password</button>
+        <form className="my-0 flex flex-col gap-6" onSubmit={submit} noValidate>
+          <Field>
+            <Label htmlFor="password">Owner password</Label>
+            <Input id="password" ref={field} type={shown ? 'text' : 'password'}
+              autoComplete="new-password" value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              aria-invalid={invalid || undefined}
+              aria-describedby={error ? 'password-rule password-error' : 'password-rule'} />
+            <FieldDescription id="password-rule">Use 12 to 1024 characters.</FieldDescription>
+            {error && <FieldError id="password-error">{error}</FieldError>}
+            <Label className="mt-1 font-normal pointer-coarse:min-h-11">
+              <Checkbox checked={shown} onChange={(event) => setShown(event.target.checked)} />
+              Show password
+            </Label>
+          </Field>
+          <Button type="submit" disabled={save.isPending} className="h-10 w-full">Save password</Button>
         </form>
       )}
-    </main>
+    </AuthLayout>
   )
 }

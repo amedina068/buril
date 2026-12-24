@@ -50,13 +50,21 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path=settings().chromium_path or None)
         try:
+            # The error states of setup: a bad link, then a password that is too short.
+            bad_link = await open_page("/setup?token=not-valid")
+            await bad_link.get_by_role("alert").wait_for()
             token = owner.new_token(settings().data_dir)
             setup = await open_page(f"/setup?token={token}")
+            await setup.get_by_label("Owner password").fill("short")
+            await setup.get_by_role("button", name="Save password").click()
+            await setup.get_by_role("alert").wait_for()
+            await setup.get_by_label("Show password").check()
             await setup.get_by_label("Owner password").fill(PASSWORD)
             await setup.get_by_role("button", name="Save password").click()
             await setup.get_by_role("heading", name="Keys").wait_for()
 
-            login = await open_page("/login")
+            login = await open_page("/login?reason=expired")
+            await login.get_by_role("status").wait_for()
             await login.get_by_label("Password").fill(PASSWORD)
             await login.get_by_role("button", name="Log in").click()
             await login.get_by_role("heading", name="Keys").wait_for()
@@ -70,7 +78,8 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
             await login.locator("label", has_text="Dark").click()
             assert await login.evaluate("document.documentElement.dataset.theme") == "dark"
 
-            violations = [*await setup.evaluate("violations"), *await login.evaluate("violations")]
+            pages = (bad_link, setup, login)
+            violations = [v for page in pages for v in await page.evaluate("violations")]
         finally:
             await browser.close()
     assert violations == []
