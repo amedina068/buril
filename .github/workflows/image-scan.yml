@@ -1,0 +1,36 @@
+name: image-scan
+
+# Each week, build the image and scan it. The schedule builds main. The build gets the
+# newest Debian packages, so a fixed CVE in the browser or the system shows here before the
+# next release. This workflow does not publish an image.
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: image-scan
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --platform linux/amd64 -t pyscrap:scan .
+      # Grype fails the job on a HIGH or CRITICAL finding that has a fix.
+      # A finding with no fix shows in the table, but it does not fail the job.
+      - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: pyscrap:scan
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table
