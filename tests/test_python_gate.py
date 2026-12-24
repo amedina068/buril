@@ -5,6 +5,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 from packaging.specifiers import SpecifierSet
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,3 +62,37 @@ def test_the_gate_audits_the_workflows_offline_with_a_pinned_zizmor():
     assert "\nuv run zizmor --offline .github\n" in gate()
     dev = pyproject()["dependency-groups"]["dev"]
     assert any(re.fullmatch(r"zizmor==[\d.]+", name) for name in dev)
+
+
+def workflow(name: str) -> dict:
+    return yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text())
+
+
+def test_each_workflow_pins_each_action_by_commit_sha():
+    for path in (ROOT / ".github" / "workflows").glob("*.yml"):
+        for ref in re.findall(r"uses: (\S+)", path.read_text()):
+            assert re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", ref), (path.name, ref)
+
+
+def test_only_the_publish_job_can_write_and_it_signs_the_provenance_of_the_pushed_image():
+    flow = workflow("docker-publish.yml")
+    assert flow["permissions"] == {"contents": "read"}
+    job = flow["jobs"]["publish"]
+    assert job["permissions"] == {
+        "contents": "read",
+        "packages": "write",
+        "id-token": "write",
+        "attestations": "write",
+    }
+    steps = job["steps"]
+    push = next(step for step in steps if step.get("id") == "push")
+    assert push["with"]["push"] is True
+    assert push["with"]["provenance"] == "mode=max"
+    assert push["with"]["sbom"] is True
+    attest = steps[steps.index(push) + 1]
+    assert attest["uses"].startswith("actions/attest@")
+    assert attest["with"] == {
+        "subject-name": "${{ env.IMAGE }}",
+        "subject-digest": "${{ steps.push.outputs.digest }}",
+        "push-to-registry": True,
+    }
