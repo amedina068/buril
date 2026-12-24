@@ -60,7 +60,11 @@ log = logging.getLogger("pyscrap.cloudflare")
 # Camoufox warns that its canvas noise looks like a privacy-hardened Firefox.
 warnings.filterwarnings("ignore", message=".*Canvas and WebGL.*")
 
-MARKERS = ("Just a moment", "cf-chl", "challenge-platform", "Attention Required! | Cloudflare")
+TITLES = ("Just a moment", "Attention Required! | Cloudflare")
+MARKERS = (*TITLES, "cf-chl", "challenge-platform")
+# The HTML of a challenge page in any language. Cloudflare also adds a script under
+# /cdn-cgi/challenge-platform/scripts/ to a page that passed, so that path is not a marker.
+PAGE_MARKERS = ("cf-chl", "challenge-platform/h/")
 STEALTH_HOURS = 6
 DEFAULT_COOKIE_LIFE = 1800
 DIRECT = "direct"
@@ -276,7 +280,11 @@ async def _wait_past_challenge(page: Page, deadline: float) -> None:
     # Check the title at least one time, also when the budget is spent.
     while True:
         title = await _read(page, deadline, CHALLENGE, page.evaluate, "document.title") or ""
-        if not any(marker in title for marker in MARKERS):
+        # A title in another language does not show the challenge, so read the HTML too.
+        # A page whose HTML stays unread past a good title is a timeout, not a challenge.
+        if not any(marker in title for marker in TITLES) and not _looks_like_challenge(
+            await _read(page, deadline, TIMEOUT, page.content)
+        ):
             return
         left = deadline - time.monotonic()
         if left <= 0:
@@ -301,7 +309,7 @@ async def _read[*Ts, T](
 
 
 def _looks_like_challenge(html: str) -> bool:
-    return any(marker in html[:50000] for marker in MARKERS)
+    return any(marker in html[:50000] for marker in (*TITLES, *PAGE_MARKERS))
 
 
 def _is_cloudflare(name: str) -> bool:
@@ -375,9 +383,14 @@ async def _http_with_clearance(
     if clearance is None:
         return await fetch_http(url, headers, timeout, proxy=proxy)
     merged = {**headers, "User-Agent": clearance.user_agent}
-    # With a domain, curl sends the cookies only to that domain, not to each redirect hop.
     cookies = Cookies()
-    for name, value in clearance.cookies.items():
+    if forwarded := next((k for k in headers if k.lower() == "cookie"), None):
+        # curl sends the cookies of a jar on a second Cookie line. One line goes, and
+        # only to the origin of url, as the forwarded headers do.
+        pairs = (f"{name}={value}" for name, value in clearance.cookies.items())
+        merged[forwarded] = "; ".join((headers[forwarded], *pairs))
+    for name, value in {} if forwarded else clearance.cookies.items():
+        # With a domain, curl sends the cookies only to that domain, not to each redirect hop.
         cookies.set(name, value, domain=clearance.domain)
     return await fetch_http(
         url, merged, timeout, cookies=cookies, impersonate="firefox", proxy=proxy
