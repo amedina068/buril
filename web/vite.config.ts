@@ -1,17 +1,34 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
-import { loadEnv } from 'vite'
+import { loadEnv, type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { budget } from './budget.ts'
+import { PRODUCT_NAME } from './src/brand.ts'
 
 // The dev server sends the API calls to `pyscrap serve`. PYSCRAP_API changes its address.
 // changeOrigin stays false, so the browser Origin header gets to the CSRF check with no change.
 const target = loadEnv('development', '.', 'PYSCRAP_')['PYSCRAP_API'] || 'http://127.0.0.1:8080'
 const api = { target, changeOrigin: false }
 
+// The tab title before the app runs, and a preload of the UI font, so that the text does not jump.
+const head: Plugin = {
+  name: 'head',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (_html, { bundle }) => [
+      { tag: 'title', children: PRODUCT_NAME, injectTo: 'head' },
+      ...Object.keys(bundle ?? {}).filter((name) => /instrument-sans-.*\.woff2$/.test(name)).map((name) => ({
+        tag: 'link',
+        attrs: { rel: 'preload', href: `/${name}`, as: 'font', type: 'font/woff2', crossorigin: true },
+        injectTo: 'head' as const,
+      })),
+    ],
+  },
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), budget()],
+  plugins: [react(), tailwindcss(), head, budget()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
     outDir: '../src/pyscrap/static',

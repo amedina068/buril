@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { login, type ApiError } from '../api'
+import { PRODUCT_NAME } from '../brand'
 import { useOnce } from '../useOnce'
 import { focusHeading, navigate, safeNext } from '../useRoute'
 
@@ -29,7 +30,7 @@ export function LoginPage() {
   })
   return (
     <main>
-      <h1>Log in to pyscrap</h1>
+      <h1>Log in to {PRODUCT_NAME}</h1>
       {expired && <p role="status">Your session ended. Log in again.</p>}
       <form
         className="stack"
@@ -46,7 +47,7 @@ export function LoginPage() {
         {enter.error && <p id="login-error" role="alert">{enter.error.message}</p>}
         <button type="submit" disabled={enter.isPending}>Log in</button>
       </form>
-      <p>Forgot the password? Run <code>pyscrap owner:reset</code> on the server.</p>
+      <p>Forgot the password? Run <code>{PRODUCT_NAME} owner:reset</code> on the server.</p>
     </main>
   )
 }
