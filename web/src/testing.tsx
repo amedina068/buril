@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
 import { queryClient as client } from './api'
 
 /** Render with the app query client, after it is cleared. Return the client too. */
@@ -20,4 +20,9 @@ export function answers(...replies: ([number, unknown?] | null)[]) {
   }
   vi.stubGlobal('fetch', fetch)
   return fetch
+}
+
+/** Fail if the document has a style element. The CSP blocks it, but jsdom applies it. */
+export function expectNoStyleElements() {
+  expect(document.querySelector('style')?.outerHTML, 'a style element').toBeUndefined()
 }

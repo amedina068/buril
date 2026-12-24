@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useRef, useState, type ReactNode } from 'react'
 import { expect, test } from 'vitest'
+import { expectNoStyleElements } from '../testing'
 import { Dialog } from './Dialog'
 
 type DemoProps = { name: string; keep?: boolean; children?: ReactNode }
@@ -41,6 +42,7 @@ test('the dialog traps Tab, closes on Esc, and returns the focus to the trigger'
   render(<Demo name="Revoke key"><button type="button">Revoke</button></Demo>)
   const { trigger, dialog } = open('Revoke key')
   expect(dialog.hasAttribute('open')).toBe(true)
+  expectNoStyleElements()
   const [first, last] = within(dialog).getAllByRole('button') as [HTMLElement, HTMLElement]
   expect(document.activeElement).toBe(last)
   fireEvent.keyDown(last, { key: 'Tab' })
@@ -68,4 +70,9 @@ test('with nothing to focus, the box gets focus, then the heading if the trigger
   expect(document.activeElement).toBe(dialog)
   fireEvent(dialog, new Event('cancel', { cancelable: true }))
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Keys' }))
+})
+
+test('expectNoStyleElements fails on a style element, which the CSP blocks', () => {
+  render(<style>{'p { color: red }'}</style>)
+  expect(expectNoStyleElements).toThrow('style element')
 })
