@@ -78,19 +78,13 @@
   :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { @apply rounded-md border border-input bg-card px-2.5 py-1.5; }
   button:not([data-slot]) { @apply cursor-pointer rounded-md border border-input bg-card px-3 py-1.5 hover:bg-muted; }
   dialog { @apply bg-card text-foreground; }
+  dialog [data-slot="field"] { @apply my-4; }
   #root > main { @apply mx-auto max-w-5xl p-4 sm:p-6; }
 }
 
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-input,
-select,
-textarea,
-button {
-  font: inherit;
 }
 
 input,
@@ -114,7 +108,8 @@ span[role="alert"] {
   margin-top: 0.25rem;
 }
 
-[aria-invalid="true"] {
+/* The form parts (data-slot) draw their own invalid state. */
+[aria-invalid="true"]:not([data-slot]) {
   border: 2px solid var(--garnet);
 }
 
