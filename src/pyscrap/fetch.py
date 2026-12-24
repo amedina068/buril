@@ -253,6 +253,7 @@ class Result:
     text: str | None = None
     headers: dict[str, str] = field(default_factory=dict)
     initial_status: int = 0  # The status of the first answer of a redirect chain.
+    transport: str | None = None  # The browser that served the page. None: the picked transport.
 
     def __post_init__(self) -> None:
         self.initial_status = self.initial_status or self.status
