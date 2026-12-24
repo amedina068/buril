@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { budget } from './budget.ts'
 
 // The dev server sends the API calls to `pyscrap serve`. PYSCRAP_API changes its address.
 // changeOrigin stays false, so the browser Origin header gets to the CSRF check with no change.
@@ -10,7 +11,7 @@ const target = loadEnv('development', '.', 'PYSCRAP_')['PYSCRAP_API'] || 'http:/
 const api = { target, changeOrigin: false }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), budget()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
     outDir: '../src/pyscrap/static',
