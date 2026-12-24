@@ -161,6 +161,8 @@ Without `FORWARDED_ALLOW_IPS`, all clients have the IP of the reverse proxy. The
 
 Do not set `FORWARDED_ALLOW_IPS=*`. With `*`, any client can send a false `X-Forwarded-For` header and get around the login limit.
 
+`GET /health` answers `{"status": "ok"}` with no login. The image health check uses it. `GET /health?deep=1` needs the admin session cookie, else it returns 401. It shows the server memory and each browser: its state (`open` or `closing`), its pages since the launch, its open pages (`in_flight`), its process count and its RSS in bytes. Without `/proc`, the counts are `null`.
+
 ## Settings
 
 | Variable | Default | Effect |
@@ -189,6 +191,7 @@ Run each command in the container with `docker exec pyscrap pyscrap <command>`. 
 
 `serve` (the default), `install`, `status`, `doctor [--fix]`, `setup-url`, `owner:reset`, `key:create`, `key:list`, `key:revoke <id or prefix>`.
 
+- `status` also counts the browser processes on the machine and their memory (`browser_processes`, `browser_rss_mb`).
 - `install` prints a new setup URL while no owner exists. When an owner exists, it prints the login URL.
 - `key:create` needs a name of 1 to 100 characters. `--quota` and `--concurrency` take a whole number of 1 or more.
 - `key:revoke` takes the id or the 8-character prefix that `key:list` shows. It refuses a full key with the error code `full_key`, and revokes nothing.

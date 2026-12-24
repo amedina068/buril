@@ -277,6 +277,12 @@ def status(args: argparse.Namespace) -> int:
     browsers = {"chromium": chromium_present(config), "camoufox": camoufox_present()}
     data: dict[str, object] = {"version": version("pyscrap"), "data_dir": str(config.data_dir)}
     data |= {"database_ok": problem is None, **counts, "browsers": browsers}
+    from . import fetch  # Here, because fetch loads Playwright.
+
+    groups = fetch.browser_processes()
+    rows = [row for mark, found in (groups or {}).items() if mark != "server" for row in found]
+    data["browser_processes"] = None if groups is None else len(rows)
+    data["browser_rss_mb"] = None if groups is None else round(sum(r[2] for r in rows) / 2**20)
     lines = [f"{name}: {value}" for name, value in data.items() if name != "browsers"]
     lines += [f"{name}: {'ready' if ok else 'not installed'}" for name, ok in browsers.items()]
     return emit(

@@ -192,8 +192,18 @@ def _give_back(conn: sqlite3.Connection, key_id: int, month: str) -> None:
 
 
 @router.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+async def health(request: Request, *, deep: bool = False) -> dict[str, object]:
+    """Answer ok. With deep=1, the owner also gets the browsers and the memory of the server."""
+    if not deep:
+        return {"status": "ok"}
+    await auth.require_session(request)
+    groups = await asyncio.to_thread(fetch.browser_processes)
+    browsers = {"chromium": fetch.recycle, "camoufox": cloudflare.recycle}
+    return {
+        "status": "ok",
+        "server": fetch.usage(groups, "server"),
+        "browsers": {name: recycle.report(groups) for name, recycle in browsers.items()},
+    }
 
 
 @router.get("/api/v1")

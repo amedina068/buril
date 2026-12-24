@@ -476,6 +476,14 @@ def browser_processes() -> dict[str, list[Row]] | None:
     return groups
 
 
+def usage(groups: dict[str, list[Row]] | None, mark: str) -> dict[str, int | None]:
+    """The process count and the RSS bytes of `mark`. Both are None without /proc."""
+    if groups is None:
+        return {"processes": None, "rss_bytes": None}
+    rows = groups.get(mark, [])
+    return {"processes": len(rows), "rss_bytes": sum(row[2] for row in rows)}
+
+
 def _kill(rows: list[Row]) -> None:
     """Kill each process that still runs. A pid with another start time is another process."""
     for pid, start, _ in rows:
@@ -534,6 +542,18 @@ class Recycle:
                 run.open -= 1
                 if run.open == 0:
                     self.retire(browser) if run.due else self._idle(browser)
+
+    def report(self, groups: dict[str, list[Row]] | None) -> list[dict[str, object]]:
+        """Each browser: its state, its pages, its open pages and the use of its processes."""
+        return [
+            {
+                "state": "closing" if run.due else "open",
+                "pages": run.pages,
+                "in_flight": run.open,
+                **usage(groups, run.mark),
+            }
+            for run in self.runs.values()
+        ]
 
     def _idle(self, browser: Browser) -> None:
         if self.timer:
