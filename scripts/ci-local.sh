@@ -13,6 +13,13 @@ missing() {
 
 # Check the lock first, because uv run can change it.
 uv lock --check
+# A known advisory in a locked runtime package stops the gate. Dev-only advisories do not.
+# orjson has advisories with no fix. Only camoufox uses it, for its own files, not for page data.
+uv audit --frozen --no-dev --preview-features audit-command \
+  --ignore-until-fixed PYSEC-2026-4403 \
+  --ignore-until-fixed PYSEC-2026-4404 \
+  --ignore-until-fixed PYSEC-2026-4405 \
+  --ignore-until-fixed PYSEC-2026-4406
 uv run ruff check
 uv run ruff format --check
 uv run mypy

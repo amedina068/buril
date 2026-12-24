@@ -38,3 +38,16 @@ def test_uv_version_agrees_with_the_image_and_the_build_backend():
 def test_a_manual_lock_update_waits_7_days_like_dependabot():
     assert pyproject()["tool"]["uv"]["exclude-newer"] == "7 days"
     assert '\nexclude-newer-span = "P7D"\n' in (ROOT / "uv.lock").read_text()
+
+
+def gate() -> str:
+    return (ROOT / "scripts" / "ci-local.sh").read_text()
+
+
+def test_the_gate_audits_the_locked_runtime_packages_and_skips_only_unfixed_advisories():
+    text = gate()
+    audit = text.index("\nuv audit --frozen --no-dev ")
+    assert text.index("\nuv lock --check\n") < audit
+    assert "--ignore " not in text
+    for advisory in re.findall(r"--ignore-until-fixed (\S+)", text):
+        assert re.fullmatch(r"PYSEC-\d{4}-\d+", advisory)
