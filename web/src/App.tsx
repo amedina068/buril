@@ -1,18 +1,20 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FlaskConical, Globe, KeyRound, LogOut, ScrollText } from 'lucide-react'
-import { useEffect, useState, type MouseEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type MouseEvent } from 'react'
 import { checkSession, logout, setupStatus } from './api'
 import { PRODUCT_NAME } from './brand'
 import { Button } from './components/ui/button'
 import { Wordmark } from './components/Wordmark'
-import { KeysPage } from './pages/KeysPage'
 import { LoginPage, loginNext } from './pages/LoginPage'
-import { LogPage } from './pages/LogPage'
-import { PlaygroundPage } from './pages/PlaygroundPage'
-import { ProxiesPage } from './pages/ProxiesPage'
 import { SetupPage } from './pages/SetupPage'
 import { readTheme, saveTheme, type Theme } from './theme'
 import { focusHeading, navigate, useRoute } from './useRoute'
+
+// Each page is a lazy chunk. Thus the login path does not load the page code and the dialogs.
+const KeysPage = lazy(() => import('./pages/KeysPage').then((page) => ({ default: page.KeysPage })))
+const ProxiesPage = lazy(() => import('./pages/ProxiesPage').then((page) => ({ default: page.ProxiesPage })))
+const PlaygroundPage = lazy(() => import('./pages/PlaygroundPage').then((page) => ({ default: page.PlaygroundPage })))
+const LogPage = lazy(() => import('./pages/LogPage').then((page) => ({ default: page.LogPage })))
 
 // The route table of the shell. Each page has its own file.
 const pages = [
@@ -84,7 +86,6 @@ function Shell({ path }: { path: string }) {
   const client = useQueryClient()
   const [error, setError] = useState('')
   const page = pages.find((page) => page.path === path)
-  useEffect(focusHeading, [path])
   // Clear the cache, so that no data of the session stays readable after logout.
   const logOut = () =>
     logout().then(() => {
@@ -113,12 +114,15 @@ function Shell({ path }: { path: string }) {
         {error && <p role="alert" className={FRAME}>{error}</p>}
       </header>
       <main className={`${FRAME} flex-1 pt-10 pb-16`}>
-        {page ? <page.Page /> : (
-          <>
-            <h1>Page not found</h1>
-            <p>This page does not exist. Go to <a href="/keys" onClick={follow}>Keys</a>.</p>
-          </>
-        )}
+        <Suspense>
+          {page ? <page.Page /> : (
+            <>
+              <h1>Page not found</h1>
+              <p>This page does not exist. Go to <a href="/keys" onClick={follow}>Keys</a>.</p>
+            </>
+          )}
+          <FocusHeading key={path} />
+        </Suspense>
       </main>
       <footer className="mb-[calc(3.5rem+env(safe-area-inset-bottom))] border-t sm:mb-0">
         <div className={`${FRAME} flex flex-wrap items-center justify-between gap-4 py-4 text-sm text-muted-foreground`}>
@@ -128,6 +132,12 @@ function Shell({ path }: { path: string }) {
       </footer>
     </div>
   )
+}
+
+/** Focus the h1 of a new page. In a Suspense boundary, this runs after the page chunk loads. */
+function FocusHeading() {
+  useEffect(focusHeading, [])
+  return null
 }
 
 const THEMES: [Theme, string][] = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]

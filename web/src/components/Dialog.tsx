@@ -1,5 +1,7 @@
-import { useEffect, useEffectEvent, useId, useRef, type ReactNode, type RefObject } from 'react'
+import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { focusHeading } from '../useRoute'
+import { AlertDialog, AlertDialogContent, AlertDialogTitle } from './ui/alert-dialog'
+import { Dialog as Root, DialogContent, DialogTitle } from './ui/dialog'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
@@ -14,51 +16,44 @@ type Props = {
   children?: ReactNode
   /** The element to focus first. The default is the first focusable element, else the box. */
   initialFocus?: RefObject<HTMLElement | null>
+  /** With false, Escape and a click outside do not close the dialog. Only its buttons can. */
+  dismissible?: boolean
+  /** A confirm before a destructive action. A click outside does not close it. */
+  alert?: boolean
 }
 
 /**
- * A modal dialog. showModal() makes the page behind it inert, and Esc closes only the top
- * dialog. Tab stays inside, and on close the focus goes back to the trigger.
+ * A modal dialog on Base UI. The page behind it is inert, Tab stays inside, and Escape closes
+ * only the top dialog. The parent removes the dialog to close it. Then the focus goes back to
+ * the trigger.
  */
-export function Dialog({ title, onClose, children, initialFocus }: Props) {
-  const id = useId()
-  const box = useRef<HTMLDialogElement>(null)
-  const cancel = useEffectEvent((event: Event) => {
-    event.preventDefault() // The parent closes the dialog when it removes it.
-    onClose()
+export function Dialog({ title, onClose, children, initialFocus, dismissible = true, alert = false }: Props) {
+  const [trigger] = useState(() => document.activeElement as HTMLElement | null)
+  // A removed trigger, for example the row of a revoked key, cannot take the focus back.
+  useEffect(() => () => {
+    if (trigger?.isConnected && trigger !== document.body) trigger.focus()
+    else focusHeading()
+  }, [trigger])
+  // Base UI moves the focus one frame later. Thus a key press in that frame goes to the page,
+  // and a focus change in that frame is lost. This ref moves the focus when the box mounts.
+  // It must not change, else each render moves the focus again.
+  const [focusFirst] = useState(() => (box: HTMLElement | null) => {
+    if (box) (initialFocus?.current ?? box.querySelector<HTMLElement>(FOCUSABLE) ?? box).focus()
   })
-  const keyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== 'Tab' || !box.current) return
-    event.stopPropagation() // A parent dialog must not move the focus again.
-    const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)]
-    const [first, last] = [items[0], items[items.length - 1]]
-    if (!first || document.activeElement === (event.shiftKey ? first : last)) {
-      event.preventDefault()
-      ;(event.shiftKey ? last : first)?.focus()
-    }
-  })
-  useEffect(() => {
-    const node = box.current
-    if (!node) return
-    const trigger = document.activeElement as HTMLElement | null
-    node.showModal()
-    ;(initialFocus?.current ?? node.querySelector<HTMLElement>(FOCUSABLE) ?? node).focus()
-    node.addEventListener('cancel', cancel)
-    node.addEventListener('keydown', keyDown)
-    return () => {
-      node.removeEventListener('cancel', cancel)
-      node.removeEventListener('keydown', keyDown)
-      node.close()
-      // A removed trigger, for example the row of a revoked key, cannot take the focus back.
-      if (trigger?.isConnected && trigger !== document.body) trigger.focus()
-      else focusHeading()
-    }
-  }, [initialFocus])
-
+  const [Box, Content, Title] = alert
+    ? [AlertDialog, AlertDialogContent, AlertDialogTitle]
+    : [Root, DialogContent, DialogTitle]
   return (
-    <dialog ref={box} aria-labelledby={id} tabIndex={-1}>
-      <h2 id={id}>{title}</h2>
-      {children}
-    </dialog>
+    <Box
+      open
+      onOpenChange={(open) => {
+        if (!open && dismissible) onClose()
+      }}
+    >
+      <Content ref={focusFirst} initialFocus={false} finalFocus={false}>
+        <Title>{title}</Title>
+        {children}
+      </Content>
+    </Box>
   )
 }
