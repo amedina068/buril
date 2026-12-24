@@ -87,7 +87,11 @@ files = ["src"]
 strict = true
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
-enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
+enable_error_code = [
+    "ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined",
+    "explicit-override", "mutable-override", "unused-awaitable", "exhaustive-match",
+    "redundant-self", "deprecated", "unimported-reveal",
+]
 
 [[tool.mypy.overrides]]
 module = ["lxml.*"]

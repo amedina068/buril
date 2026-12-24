@@ -20,7 +20,7 @@ from contextlib import suppress
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
-from typing import NoReturn
+from typing import NoReturn, override
 
 import uvicorn
 from pydantic import ValidationError
@@ -35,6 +35,7 @@ class BadInput(Exception):
 
 
 class _Parser(argparse.ArgumentParser):
+    @override
     def error(self, message: str) -> NoReturn:
         raise BadInput(message)
 
@@ -135,6 +136,7 @@ class _ReadyServer(uvicorn.Server):
     started_at = 0.0
     failed = False
 
+    @override
     async def startup(self, sockets: list[socket.socket] | None = None) -> None:
         await super().startup(sockets)
         database = db.Database(settings().db_path)
