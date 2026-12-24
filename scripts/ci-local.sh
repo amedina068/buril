@@ -13,11 +13,19 @@ missing() {
 
 # Check the lock first, because uv run can change it.
 uv lock --check
+# A known advisory in a locked runtime package stops the gate. Dev-only advisories do not.
+# orjson has advisories with no fix. Only camoufox uses it, for its own files, not for page data.
+uv audit --frozen --no-dev --preview-features audit-command \
+  --ignore-until-fixed PYSEC-2026-4403 \
+  --ignore-until-fixed PYSEC-2026-4404 \
+  --ignore-until-fixed PYSEC-2026-4405 \
+  --ignore-until-fixed PYSEC-2026-4406
 uv run ruff check
 uv run ruff format --check
 uv run mypy
 # Branch coverage of src/pyscrap without the browser tests. The floor is the measured value.
-uv run pytest -q -m "not browser" -n auto --cov --cov-report=term:skip-covered --cov-fail-under=91
+# Python dev mode adds the asyncio debug checks and the memory allocator checks.
+PYTHONDEVMODE=1 uv run pytest -q -m "not browser" -n auto --cov --cov-report=term:skip-covered --cov-fail-under=91
 
 # The admin web app. If node is missing, the Python gate still runs.
 if command -v npm >/dev/null; then
@@ -74,3 +82,6 @@ elif docker info >/dev/null 2>&1; then
 else
   missing actionlint workflow
 fi
+
+# The workflow security audit. It runs offline, so it needs no token.
+uv run zizmor --offline .github
