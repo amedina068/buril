@@ -213,9 +213,6 @@ class LocalizedChallengePage(FakePage):
         return "Un momento…"
 
 
-@pytest.mark.xfail(
-    reason="The Camoufox wait reads only the English title of the challenge.", strict=True
-)
 async def test_camoufox_waits_for_a_challenge_page_in_another_language(monkeypatch):
     use_page(monkeypatch, LocalizedChallengePage(LOCALIZED))
     with pytest.raises(fetch.FetchError) as error:
