@@ -1,9 +1,11 @@
 """Static checks of the Python gate: the pytest, uv and CI settings."""
 
+import re
 import tomllib
 from pathlib import Path
 
 import pytest
+from packaging.specifiers import SpecifierSet
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -22,3 +24,17 @@ def test_pytest_uses_one_native_table_in_strict_mode_with_a_hang_dump():
     assert "ini_options" not in tool["pytest"]
     assert tool["pytest"]["strict"] is True
     assert 0 < tool["pytest"]["faulthandler_timeout"] < 15 * 60
+
+
+def test_uv_version_agrees_with_the_image_and_the_build_backend():
+    project = pyproject()
+    required = SpecifierSet(project["tool"]["uv"]["required-version"])
+    image = re.search(r"ghcr\.io/astral-sh/uv:([\d.]+)@", (ROOT / "Dockerfile").read_text())
+    assert image
+    assert image[1] in required
+    assert required == SpecifierSet(project["build-system"]["requires"][0].removeprefix("uv_build"))
+
+
+def test_a_manual_lock_update_waits_7_days_like_dependabot():
+    assert pyproject()["tool"]["uv"]["exclude-newer"] == "7 days"
+    assert '\nexclude-newer-span = "P7D"\n' in (ROOT / "uv.lock").read_text()

@@ -39,6 +39,12 @@ dev = [
     "scrapingbee==2.2.*",
 ]
 
+[tool.uv]
+# setup-uv in CI reads this. It must agree with the uv image in the Dockerfile and with uv_build.
+required-version = ">=0.13.4,<0.14.0"
+# A manual lock update waits 7 days after a release, as Dependabot does.
+exclude-newer = "7 days"
+
 [tool.ruff]
 line-length = 100
 
