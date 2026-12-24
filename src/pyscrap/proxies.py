@@ -70,7 +70,8 @@ def validate(url: str) -> str:
     """Return the URL, or raise ProxyURLError."""
     if len(url) > MAX_URL:
         raise ProxyURLError(f"The proxy URL must have at most {MAX_URL:,} characters")
-    if any(ord(char) < 32 or 127 <= ord(char) < 160 for char in url):
+    # curl decodes the user name and the password, so an encoded control character also counts.
+    if any(ord(char) < 32 or 127 <= ord(char) < 160 for char in url + unquote(url)):
         raise ProxyURLError("The proxy URL must not have control characters")
     try:
         parts = urlsplit(url)
@@ -87,6 +88,9 @@ def validate(url: str) -> str:
     # display keeps the rest of the URL, so a secret there must not be stored.
     if parts.path not in ("", "/") or parts.query or parts.fragment:
         raise ProxyURLError("The proxy URL must not have a path, a query, or a fragment")
+    # Python and the browsers read the host after the last @, but curl reads it after the first @.
+    if "@" in parts.netloc.rpartition("@")[0]:
+        raise ProxyURLError("The proxy user name and password must write @ as %40")
     if parts.username is not None and parts.password is None:
         raise ProxyURLError("The proxy URL must have a password after the user name")
     if parts.password is not None and len(unquote(parts.password)) < MIN_PASSWORD:
