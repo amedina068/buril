@@ -30,7 +30,7 @@ UNSUPPORTED = (
 # The params that pyscrap reads. Spb-ignored-params lists the other params of a request.
 READ = {"api_key", "url", "extract_rules", "render_js", "forward_headers", "block_resources"}
 READ |= {"wait_for", "wait", "timeout", "country_code", "premium_proxy", "return_page_source"}
-READ |= {"cookies"}
+READ |= {"cookies", "return_page_text"}
 READ |= set(UNSUPPORTED)
 # The cap of the Spb-ignored-params value, in characters.
 MAX_IGNORED = 1024
@@ -62,6 +62,7 @@ class ScrapeParams:
     ignored: tuple[str, ...] = ()
     # The Cookie header for the origin of url, or None.
     cookies: str | None = None
+    page_text: bool = False
 
 
 # A flag or a denylisted param with one of these values is off.
@@ -104,6 +105,10 @@ def parse_scrape_params(params: Mapping[str, str]) -> ScrapeParams:
         except (ValueError, RecursionError) as exc:
             raise ParamError(f"extract_rules is not valid JSON: {exc}") from exc
 
+    page_text = _flag(params.get("return_page_text"), default=False)
+    if page_text and rules is not None:
+        raise ParamError("Send extract_rules or return_page_text, but not both")
+
     wait = _number(params.get("wait", ""))
     timeout = _number(params.get("timeout", ""))
     return ScrapeParams(
@@ -120,6 +125,7 @@ def parse_scrape_params(params: Mapping[str, str]) -> ScrapeParams:
         premium_proxy=_flag(params.get("premium_proxy"), default=False),
         ignored=_ignored(params),
         cookies=_cookie_header(params.get("cookies", "")),
+        page_text=page_text,
     )
 
 

@@ -3,18 +3,22 @@
 import asyncio
 import functools
 import logging
+import re
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any, TypedDict
 from urllib.parse import quote, urlsplit
 
 from fastapi.responses import JSONResponse, Response
+from lxml import etree
+from lxml import html as lxml_html
 
 from . import cloudflare, fetch, proxies, requestlog
 from .config import settings
 from .db import Database
-from .extract import RuleError, extract
+from .extract import _SKIP_TEXT, RuleError, extract
 from .params import ScrapeParams
 from .redact import redact
 
@@ -24,7 +28,8 @@ log = logging.getLogger("pyscrap")
 # A scraped page must not run script on the origin of this server.
 SANDBOX = {"Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"}
 
-# extract_rules runs in these threads, so a slow XPath does not stop the event loop.
+# extract_rules and return_page_text run in these threads, so a large page or a slow
+# XPath does not stop the event loop.
 # A thread cannot be killed: past the deadline the request ends, but the XPath runs on.
 _extract_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pyscrap-extract")
 
@@ -117,6 +122,18 @@ class _PageOptions(TypedDict):
     proxy: fetch.Proxy | None
 
 
+def _with_cookies(headers: dict[str, str], cookies: str | None) -> dict[str, str]:
+    """Add the cookies param after a forwarded cookie.
+
+    The cookies go with the forwarded headers, so they also go only to the origin of url.
+    """
+    if not cookies:
+        return headers
+    forwarded = [v for k, v in headers.items() if k.lower() == "cookie"]
+    others = {k: v for k, v in headers.items() if k.lower() != "cookie"}
+    return {**others, "cookie": "; ".join([*forwarded, cookies])}
+
+
 def _transport(p: ScrapeParams, host: str, proxy: fetch.Proxy | None) -> str:
     if not p.render_js:
         return "http"
@@ -125,11 +142,7 @@ def _transport(p: ScrapeParams, host: str, proxy: fetch.Proxy | None) -> str:
 
 async def _scrape(p: ScrapeParams, headers: dict[str, str], proxy: fetch.Proxy | None) -> Outcome:
     host = urlsplit(p.url).hostname or ""
-    # The cookies go with the forwarded headers, so they also go only to the origin of url.
-    if p.cookies:
-        forwarded = [v for k, v in headers.items() if k.lower() == "cookie"]
-        headers = {k: v for k, v in headers.items() if k.lower() != "cookie"}
-        headers["cookie"] = "; ".join([*forwarded, p.cookies])
+    headers = _with_cookies(headers, p.cookies)
 
     timeout = settings().timeout
     if p.timeout is not None:
@@ -183,12 +196,18 @@ async def _scrape(p: ScrapeParams, headers: dict[str, str], proxy: fetch.Proxy |
     if ignored:
         out_headers["Spb-ignored-params"] = ",".join(ignored)
 
-    if p.rules is not None and 200 <= result.status < 300:
+    if p.page_text or (p.rules is not None and 200 <= result.status < 300):
+        name = "return_page_text" if p.page_text else "extract_rules"
         if result.text is None:
-            message = "extract_rules needs a text response, and the target sent binary data"
+            message = f"{name} needs a text response, and the target sent binary data"
             return _answered(error_response(400, message), transport, message)
+        job: Callable[[], Any] = (
+            functools.partial(page_text, result.text)
+            if p.page_text
+            else functools.partial(extract, result.text, p.rules, base_url=result.url)
+        )
         try:
-            data = await fetch.until(deadline, _extract_in_pool, result.text, p.rules, result.url)
+            data = await fetch.until(deadline, _in_pool, job)
         except RuleError as exc:
             return _answered(error_response(400, str(exc)), transport, str(exc))
         except fetch.FetchError:
@@ -198,6 +217,10 @@ async def _scrape(p: ScrapeParams, headers: dict[str, str], proxy: fetch.Proxy |
             return Outcome(
                 failed, answered=True, kind=fetch.TIMEOUT, transport=transport, error=message
             )
+        if p.page_text:
+            media_type = "text/plain; charset=utf-8"
+            text = Response(data.encode(), result.status, out_headers, media_type)
+            return _answered(text, transport)
         return _answered(JSONResponse(data, result.status, headers=out_headers), transport)
 
     response = Response(
@@ -231,6 +254,31 @@ def _fetch_failed(
     return _failed(500, message, exc.kind, transport)
 
 
-def _extract_in_pool(text: str, rules: Any, base_url: str) -> asyncio.Future[dict[str, Any]]:
-    job = functools.partial(extract, text, rules, base_url=base_url)
+def _in_pool[T](job: Callable[[], T]) -> asyncio.Future[T]:
     return asyncio.get_running_loop().run_in_executor(_extract_pool, job)
+
+
+# A block element starts and ends a line of the page text.
+_BLOCKS = {"address", "article", "aside", "blockquote", "br", "dd", "div", "dl", "dt", "figure"}
+_BLOCKS |= {"footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li", "main"}
+_BLOCKS |= {"nav", "ol", "p", "pre", "section", "table", "td", "th", "title", "tr", "ul"}
+_WHITESPACE = re.compile(r"\s+")
+
+
+def page_text(markup: str) -> str:
+    """Return the text of a page with no script or style: one line for each block, no empty line."""
+    # The text is UTF-8, so a charset in a meta tag must not change it. A parser is not
+    # thread-safe, so each call makes its own.
+    parser = lxml_html.HTMLParser(encoding="utf-8")
+    try:
+        root = lxml_html.document_fromstring(markup.encode(), parser=parser)
+    except etree.ParserError:  # A page with no element, for example an empty page.
+        return ""
+    etree.strip_elements(root, *_SKIP_TEXT, with_tail=False)
+    # A line break in the source is a space. Only a block makes a new line.
+    for element in root.iter():
+        block = "\n" if element.tag in _BLOCKS else ""
+        element.text = block + _WHITESPACE.sub(" ", element.text or "")
+        element.tail = block + _WHITESPACE.sub(" ", element.tail or "")
+    lines = (" ".join(line.split()) for line in root.text_content().splitlines())
+    return "\n".join(line for line in lines if line)
