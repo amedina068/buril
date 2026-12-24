@@ -162,3 +162,14 @@ test('a double submit sends one login and one setup', async () => {
   await waitFor(() => expect(location.pathname).toBe('/keys'))
   expect(setup).toHaveBeenCalledTimes(2)
 })
+
+test('an error shows in garnet with an icon that a screen reader skips', async () => {
+  history.replaceState(null, '', '/login?reason=expired')
+  answers([401, { message: 'Wrong password.', field: 'password' }])
+  renderWithClient(<LoginPage />)
+  expect(screen.getByRole('status').textContent).toBe('Your session ended. Log in again.')
+  submit('Password', 'x', 'Log in')
+  const alert = await screen.findByRole('alert')
+  expect(alert.className).toContain('text-garnet')
+  expect(alert.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+})

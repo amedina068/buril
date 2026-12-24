@@ -1,4 +1,7 @@
 import type { InputHTMLAttributes } from 'react'
+import { FieldDescription, FieldError, Field as FieldPart } from './ui/field'
+import { Input } from './ui/input'
+import { Label } from './ui/label'
 
 type Props = InputHTMLAttributes<HTMLInputElement> & {
   prefix: string; name: string; label: string; hint?: string | undefined
@@ -11,12 +14,13 @@ export function Field({ prefix, name, label, hint, error, ...input }: Props) {
   const bad = error?.field === name
   const described = [hint && `${id}-hint`, bad && `${id}-error`].filter(Boolean).join(' ')
   return (
-    <p>
-      <label htmlFor={id}>{label}</label>{' '}
-      <input id={id} name={name} aria-invalid={bad || undefined} aria-describedby={described || undefined}
+    <FieldPart>
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} name={name} aria-invalid={bad || undefined} aria-describedby={described || undefined}
         {...input} />
-      {hint && <small id={`${id}-hint`}> {hint}</small>}
-      {bad && <>{' '}<span id={`${id}-error`} role="alert">{error.message}</span></>}
-    </p>
+      {hint && <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>}
+      {/* The space keeps the hint and the error two sentences in the text of the field. */}
+      {bad && <>{' '}<FieldError id={`${id}-error`}>{error.message}</FieldError></>}
+    </FieldPart>
   )
 }
