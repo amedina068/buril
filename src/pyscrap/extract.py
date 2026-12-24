@@ -19,7 +19,7 @@ result. This module must return the same JSON shape:
 
 import re
 from collections.abc import Iterator
-from typing import Any
+from typing import TypedDict
 
 from lxml import etree
 from parsel import Selector
@@ -29,9 +29,19 @@ _SKIP_TEXT = {"script", "style", "noscript", "template"}
 _WS = re.compile(r"\s+")
 _translator = HTMLTranslator()
 
+type Json = dict[str, Json] | list[Json] | str | int | float | bool | None
+
 
 class RuleError(ValueError):
     """The extract_rules value is not valid."""
+
+
+class _Rule(TypedDict):
+    selector: str
+    selector_type: str
+    output: Json
+    type: str
+    clean: Json
 
 
 class _Selector(Selector):
@@ -46,7 +56,7 @@ class _Selector(Selector):
     _default_namespaces: dict[str, str] = {}  # noqa: RUF012 - parsel reads this class attribute
 
 
-def extract(html: str, rules: dict[str, Any], base_url: str | None = None) -> dict[str, Any]:
+def extract(html: str, rules: Json, base_url: str | None = None) -> dict[str, Json]:
     if not isinstance(rules, dict):
         raise RuleError("extract_rules must be a JSON object")
     root = _Selector(text=html, base_url=base_url or "")
@@ -56,11 +66,11 @@ def extract(html: str, rules: dict[str, Any], base_url: str | None = None) -> di
         raise RuleError("extract_rules is nested too deeply") from None
 
 
-def _apply(node: Selector, rules: dict[str, Any]) -> dict[str, Any]:
+def _apply(node: Selector, rules: dict[str, Json]) -> dict[str, Json]:
     return {name: _rule(node, name, rule) for name, rule in rules.items()}
 
 
-def _normalize(name: str, rule: Any) -> dict[str, Any]:
+def _normalize(name: str, rule: Json) -> _Rule:
     if isinstance(rule, str):
         selector, output = rule, "text"
         # "a@href" is the attribute shortcut. An "@" inside brackets belongs
@@ -68,29 +78,35 @@ def _normalize(name: str, rule: Any) -> dict[str, Any]:
         at = rule.rfind("@")
         if at > 0 and "]" not in rule[at:] and not rule.startswith("/"):
             selector, output = rule[:at], rule[at:]
-        return {"selector": selector, "output": output, "type": "item", "clean": True}
+        return _Rule(
+            selector=selector, selector_type="auto", output=output, type="item", clean=True
+        )
     if isinstance(rule, dict):
         if "selector" not in rule:
             raise RuleError(f"rule {name!r} has no selector")
-        for field in ("selector", "selector_type", "type"):
-            if field in rule and not isinstance(rule[field], str):
-                raise RuleError(f"rule {name!r} has a {field} that is not a string")
-        return {
-            "selector": rule["selector"],
-            "selector_type": rule.get("selector_type", "auto"),
-            "output": rule.get("output", "text"),
-            "type": rule.get("type", "item"),
-            "clean": rule.get("clean", True),
-        }
+        return _Rule(
+            selector=_string(name, rule, "selector", ""),
+            selector_type=_string(name, rule, "selector_type", "auto"),
+            output=rule.get("output", "text"),
+            type=_string(name, rule, "type", "item"),
+            clean=rule.get("clean", True),
+        )
     raise RuleError(f"rule {name!r} must be a string or an object")
 
 
-def _rule(node: Selector, name: str, raw: Any) -> Any:
+def _string(name: str, rule: dict[str, Json], field: str, default: str) -> str:
+    value = rule.get(field, default)
+    if not isinstance(value, str):
+        raise RuleError(f"rule {name!r} has a {field} that is not a string")
+    return value
+
+
+def _rule(node: Selector, name: str, raw: Json) -> Json:
     rule = _normalize(name, raw)
     if rule["type"] not in ("item", "list"):
         raise RuleError(f"rule {name!r} has an unknown type {rule['type']!r}")
 
-    matches = _select(node, rule["selector"], rule.get("selector_type", "auto"))
+    matches = _select(node, rule["selector"], rule["selector_type"])
     if rule["type"] == "item":
         return _output(matches[0], rule) if matches else None
     return [_output(m, rule) for m in matches]
@@ -122,7 +138,7 @@ def _matches_self(node: Selector, css: str) -> bool:
         return False
 
 
-def _output(el: Selector, rule: dict[str, Any]) -> Any:
+def _output(el: Selector, rule: _Rule) -> Json:
     output = rule["output"]
     if isinstance(output, dict):
         return _apply(el, output)
@@ -131,9 +147,9 @@ def _output(el: Selector, rule: dict[str, Any]) -> Any:
     if output.startswith("@"):
         return el.attrib.get(output[1:])
     if output == "html":
-        return el.get()
+        return str(el.get())  # parsel types get() as Any. For HTML, it is a str.
     if output == "text":
-        return _text(el, clean=rule["clean"])
+        return _text(el, clean=bool(rule["clean"]))
     raise RuleError(f"output {output!r} is not supported")
 
 

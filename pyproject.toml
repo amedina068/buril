@@ -56,7 +56,7 @@ explicit-preview-rules = true
 # RUF075: a context manager must run its exit code when the body raises.
 extend-select = ["RUF075", "UP052"]
 select = [
-    "E", "W", "F", "I", "UP", "B", "A", "ARG", "ASYNC", "BLE", "C4", "C90", "D", "DTZ",
+    "E", "W", "F", "I", "UP", "B", "A", "ANN401", "ARG", "ASYNC", "BLE", "C4", "C90", "D", "DTZ",
     "ERA", "EXE", "FAST", "FBT", "FLY", "FURB", "G", "ICN", "INP", "ISC", "LOG", "N",
     "PERF", "PGH", "PIE", "PL", "PT", "PTH", "PYI", "RET", "RSE", "RUF", "S", "SIM",
     "SLOT", "T10", "T20", "TID", "TRY", "YTT",
