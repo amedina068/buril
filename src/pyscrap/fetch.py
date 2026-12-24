@@ -8,7 +8,7 @@ import re
 import secrets
 import signal
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, cast
@@ -180,7 +180,7 @@ async def until[*Ts, T](
 @contextlib.asynccontextmanager
 async def slot(
     lock: asyncio.Lock | asyncio.Semaphore, deadline: float | None
-) -> AsyncIterator[None]:
+) -> AsyncGenerator[None]:
     """Hold `lock`. Wait for it only until `deadline`."""
     await until(deadline, lock.acquire)
     try:
@@ -526,7 +526,7 @@ class Recycle:
     @contextlib.asynccontextmanager
     async def page(
         self, deadline: float, kind: str, get: Callable[[], Awaitable[Browser]]
-    ) -> AsyncIterator[Browser]:
+    ) -> AsyncGenerator[Browser]:
         """Lend the browser of `get` for one page. Wait for a launch only until `deadline`."""
         browser = await ready(deadline, kind, get)
         run = self.runs.get(browser)  # A test double of a browser has no run.
