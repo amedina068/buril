@@ -115,7 +115,7 @@ Add proxies on the Proxies page, with a country and a premium flag. pyscrap encr
 - With enabled proxies, `premium_proxy=true` selects a premium proxy, else a standard proxy. `country_code` selects the country. pyscrap uses the matches in turn.
 - If no proxy matches, pyscrap returns 400. It never falls back to a direct fetch, because that shows the IP of your server.
 
-A proxy URL must start with `http://` or `https://`. A user name needs a password of 8 or more characters. The URL must not have a path, a query, or a fragment. SOCKS proxies are not supported. `own_proxy` is not supported, so add your proxy to the pool.
+A proxy URL must start with `http://` or `https://`. A user name needs a password of 8 or more characters. If the user name or the password has an `@`, write it as `%40`. The URL must not have a path, a query, or a fragment. SOCKS proxies are not supported. `own_proxy` is not supported, so add your proxy to the pool.
 
 pyscrap checks that the target name resolves to a public address. Without a proxy, a filter in pyscrap connects the browsers only to the checked address. A proxy from the pool replaces this filter, and the proxy resolves the name again. Thus split-horizon DNS and DNS rebinding are not covered through a proxy. A proxy inside a private network voids the guard for the names that it resolves. Add only proxies that you trust and that cannot reach your private network.
 
