@@ -1,17 +1,10 @@
 """return_page_text: the visible text of the page."""
 
 import pytest
-from conftest import TEST_KEY
-from fastapi.testclient import TestClient
+from test_ignored_params import get
 
-from pyscrap.app import create_app
 from pyscrap.params import ParamError, parse_scrape_params
 from pyscrap.scrape import page_text
-
-
-def get(params: dict[str, str]):
-    with TestClient(create_app()) as client:
-        return client.get("/api/v1/", params={"api_key": TEST_KEY, **params})
 
 
 def test_return_page_text_is_read_and_refused_with_extract_rules():

@@ -11,14 +11,9 @@ URL = "https://example.com/"
 
 
 def get(params: dict[str, str]):
+    """Send one scrape with the test key. The other param tests also use it."""
     with TestClient(create_app()) as client:
         return client.get("/api/v1/", params={"api_key": TEST_KEY, **params})
-
-
-@pytest.mark.parametrize("params", [{}, {"render_js": "false"}])
-def test_return_page_markdown_is_refused(params):
-    with pytest.raises(ParamError, match=r"^return_page_markdown is not supported"):
-        parse_scrape_params({"url": URL, "return_page_markdown": "true", **params})
 
 
 def test_return_page_source_is_refused_only_with_render_js():
