@@ -6,15 +6,13 @@ updates:
       interval: weekly
     # Wait 7 days after a release, so that a bad release can be pulled first.
     cooldown: {default-days: 7}
+    # A browser update can change the challenge pass rate. It gets its own pull request.
+    # Run the browser tests and the image smoke before the merge.
     groups:
+      browsers:
+        patterns: ["playwright", "camoufox", "camoucat", "camoucore"]
       python:
         patterns: ["*"]
-    # A new playwright or camoufox can change the browser behavior. Update them by hand.
-    ignore:
-      - dependency-name: playwright
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      - dependency-name: camoufox
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /web
