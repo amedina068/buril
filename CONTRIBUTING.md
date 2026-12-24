@@ -19,11 +19,13 @@ The project pins `playwright==1.62.*` and `camoufox==0.5.9`. A new browser build
 
 - Run `scripts/ci-local.sh` before each push. CI runs the same script. The script runs these checks:
   - The lock check: `uv lock --check`.
+  - The advisory audit of the locked runtime packages: `uv audit --frozen --no-dev`. It skips an advisory only while no fix exists.
   - `ruff check` with the rule set in `pyproject.toml`, and `ruff format --check`. The rule set includes pycodestyle, Pyflakes, isort, pyupgrade, bugbear, pydocstyle, flake8-bandit (S), Pylint (PL), Ruff (RUF) and the other families in `select`.
   - mypy in strict mode with the pydantic plugin on `src/`.
-  - pytest without browsers, in parallel with `-n auto`. The run fails when the branch coverage of `src/pyscrap` is less than the floor in the script.
+  - pytest without browsers, in Python dev mode (`PYTHONDEVMODE=1`) and in parallel with `-n auto`. The run fails when the branch coverage of `src/pyscrap` is less than the floor in the script.
   - The web checks and `npm audit --omit=dev`.
-  - shellcheck and actionlint.
+  - shellcheck, actionlint and the offline workflow audit of zizmor.
+- CI also runs the tests without browsers on Python 3.14.
 - If a line needs a `noqa`, name the rule and write the reason on the same line.
 - CI also runs `scripts/gitleaks.sh history`. It scans each commit for secrets in a container, so it needs Docker. Run it before you push a branch with new commits.
 - If you change an admin API route, run `scripts/api-types.sh` and commit `web/src/api-types.ts`. The gate fails when the file is old.

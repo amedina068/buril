@@ -4,7 +4,7 @@ These rules record traps that cost time before. Read README.md and CONTRIBUTING.
 
 ## Gates
 
-- Run `./scripts/ci-local.sh` before each commit. It runs ruff with the rule set in `pyproject.toml`, mypy strict with the pydantic plugin, and pytest with a branch coverage floor.
+- Run `./scripts/ci-local.sh` before each commit. It runs `uv audit`, ruff with the rule set in `pyproject.toml`, and mypy strict with the pydantic plugin. Then it runs pytest in Python dev mode with a branch coverage floor, the web checks, actionlint and zizmor.
 - Do not lower the coverage floor or add a `noqa` to pass the gate. If a `noqa` is necessary, write the reason on the same line.
 - If you change a browser path, also run `uv run pytest -q -m browser`.
 - If you change SSRF or browser launch code, also run `scripts/image-smoke.sh`. The image Chromium is not your system Chromium.
