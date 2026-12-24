@@ -96,3 +96,11 @@ def test_only_the_publish_job_can_write_and_it_signs_the_provenance_of_the_pushe
         "subject-digest": "${{ steps.push.outputs.digest }}",
         "push-to-registry": True,
     }
+
+
+def test_ci_runs_the_tests_in_dev_mode_on_the_next_python():
+    steps = workflow("ci.yml")["jobs"]["gate-next-python"]["steps"]
+    setup = next(step for step in steps if step.get("uses", "").startswith("astral-sh/setup-uv@"))
+    assert setup["with"]["python-version"] == "3.14"
+    assert steps[-1]["run"].startswith('uv run --frozen pytest -q -m "not browser" ')
+    assert steps[-1]["env"] == {"PYTHONDEVMODE": "1"}
