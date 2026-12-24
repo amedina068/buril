@@ -5,6 +5,7 @@ pyscrap ignores the params that it does not read. The answer lists them in Spb-i
 """
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -29,9 +30,15 @@ UNSUPPORTED = (
 # The params that pyscrap reads. Spb-ignored-params lists the other params of a request.
 READ = {"api_key", "url", "extract_rules", "render_js", "forward_headers", "block_resources"}
 READ |= {"wait_for", "wait", "timeout", "country_code", "premium_proxy", "return_page_source"}
+READ |= {"cookies"}
 READ |= set(UNSUPPORTED)
 # The cap of the Spb-ignored-params value, in characters.
 MAX_IGNORED = 1024
+# The cap of the cookies value, in characters. Many servers refuse a header line over 8 KB.
+MAX_COOKIES = 8192
+# A cookie name is an RFC 9110 token. A value is printable ASCII, so a header cannot break.
+_COOKIE_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+_COOKIE_VALUE = re.compile(r"[ -~]*")
 
 
 class ParamError(Exception):
@@ -53,6 +60,8 @@ class ScrapeParams:
     premium_proxy: bool = False
     # The names of the ignored params, percent-encoded so that each one is safe in a header.
     ignored: tuple[str, ...] = ()
+    # The Cookie header for the origin of url, or None.
+    cookies: str | None = None
 
 
 # A flag or a denylisted param with one of these values is off.
@@ -110,7 +119,28 @@ def parse_scrape_params(params: Mapping[str, str]) -> ScrapeParams:
         country_code=params.get("country_code", "").lower(),
         premium_proxy=_flag(params.get("premium_proxy"), default=False),
         ignored=_ignored(params),
+        cookies=_cookie_header(params.get("cookies", "")),
     )
+
+
+def _cookie_header(raw: str) -> str | None:
+    """Return the Cookie header for the ScrapingBee cookies format: `a=1,path=/;b=2`.
+
+    pyscrap sends the cookies only to the origin of url. It does not use the attributes
+    after a comma. An error text does not show the value, because a cookie can be a secret.
+    """
+    if len(raw) > MAX_COOKIES:
+        raise ParamError(f"cookies is longer than {MAX_COOKIES} characters")
+    pairs = []
+    for cookie in (part.split(",", 1)[0] for part in raw.split(";")):
+        name, equals, value = (text.strip() for text in cookie.partition("="))
+        if not (name or equals or value):
+            continue  # An empty part, for example after the last ";".
+        if not (equals and _COOKIE_NAME.fullmatch(name) and _COOKIE_VALUE.fullmatch(value)):
+            message = "cookies must be name=value pairs separated by ;, in printable ASCII"
+            raise ParamError(message)
+        pairs.append(f"{name}={value}")
+    return "; ".join(pairs) or None
 
 
 def _ignored(params: Mapping[str, str]) -> tuple[str, ...]:

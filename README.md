@@ -53,10 +53,10 @@ A client of the ScrapingBee HTML API changes only the base URL and the key. The 
 
 | Param | v0.1 |
 |---|---|
-| `api_key`, `url`, `render_js`, `wait`, `wait_for`, `extract_rules`, `forward_headers`, `block_resources`, `timeout`, `return_page_source` | Supported |
+| `api_key`, `url`, `render_js`, `wait`, `wait_for`, `extract_rules`, `forward_headers`, `block_resources`, `timeout`, `return_page_source`, `cookies` | Supported |
 | `premium_proxy`, `country_code` | Select from the proxy pool. No effect when the pool is empty. |
 | `return_page_markdown`, `screenshot`, `screenshot_full_page`, `screenshot_selector`, `js_scenario`, `json_response`, `session_id`, `own_proxy`, `stealth_proxy`, `ai_query`, `ai_extract_rules` | 400 when the value is not empty, `0`, `false`, `no` or `off` |
-| `cookies`, `device`, `window_width`, `window_height`, `block_ads`, `transparent_status_code`, `custom_google`, and any other param | Ignored. No error. The answer lists the param in `Spb-ignored-params`. |
+| `device`, `window_width`, `window_height`, `block_ads`, `transparent_status_code`, `custom_google`, and any other param | Ignored. No error. The answer lists the param in `Spb-ignored-params`. |
 
 - `wait` and `timeout` take ASCII digits only. pyscrap ignores a value with other characters or with more than 9 digits.
 - A flag with no value or an empty value gets its default. A flag is false for `0`, `false`, `no` and `off`. Every other value counts as true, for example `render_js=maybe`.
@@ -64,6 +64,8 @@ A client of the ScrapingBee HTML API changes only the base URL and the key. The 
 - `render_js` and `block_resources` are on by default, as in ScrapingBee.
 - `return_page_source=true` gives 400 when `render_js` is on. With `render_js=false`, the body is already the HTML of the server, so pyscrap accepts it.
 - `forward_headers` sends the `Spb-` headers only to the scheme, host and port of `url`. pyscrap does not forward `Host`, `Content-Length`, the hop-by-hop headers, or `Proxy-*` headers. With `render_js=false`, a redirect hop to the same origin also gets the headers. With `render_js=true`, a redirect hop gets no forwarded header, also on the same host. With `render_js=true`, pyscrap sends each request to that origin with curl, so its TLS fingerprint is not the one of Chromium. When Camoufox opens a Cloudflare challenge, it sends no forwarded header, and `block_resources` has no effect.
+- `cookies` takes the ScrapingBee format, for example `a=1;b=2,path=/`. pyscrap sends the cookies only to the scheme, host and port of `url`, with the same rules as `forward_headers`. It does not use the `domain`, `path` and `expires` attributes. A name must be a token, and a value must be printable ASCII. The cap is 8192 characters.
+- With `forward_headers`, a `Spb-Cookie` header goes first, then the `cookies` param. When Camoufox opens a Cloudflare challenge, it sends no cookie, and `Spb-ignored-params` lists `cookies`.
 - `wait` and `timeout` are in milliseconds. pyscrap uses a `wait` of 35000 at most.
 - A `timeout` below 1000 is ignored, and the default timeout applies. This includes `0`, a negative value and a value that is not a number. pyscrap never waits longer than `PYSCRAP_TIMEOUT`.
 - A target answer has the header `Spb-resolved-url`, the final URL after the redirects. The header `Spb-initial-status-code` gives the status of the first answer, for example `302` for a redirect.

@@ -125,6 +125,11 @@ def _transport(p: ScrapeParams, host: str, proxy: fetch.Proxy | None) -> str:
 
 async def _scrape(p: ScrapeParams, headers: dict[str, str], proxy: fetch.Proxy | None) -> Outcome:
     host = urlsplit(p.url).hostname or ""
+    # The cookies go with the forwarded headers, so they also go only to the origin of url.
+    if p.cookies:
+        forwarded = [v for k, v in headers.items() if k.lower() == "cookie"]
+        headers = {k: v for k, v in headers.items() if k.lower() != "cookie"}
+        headers["cookie"] = "; ".join([*forwarded, p.cookies])
 
     timeout = settings().timeout
     if p.timeout is not None:
@@ -173,8 +178,10 @@ async def _scrape(p: ScrapeParams, headers: dict[str, str], proxy: fetch.Proxy |
         "Spb-cost": "0",
         **SANDBOX,
     }
-    if p.ignored:
-        out_headers["Spb-ignored-params"] = ",".join(p.ignored)
+    # Camoufox sends no forwarded header, so it sends no cookie.
+    ignored = [*p.ignored, *(["cookies"] if p.cookies and transport == "camoufox" else [])]
+    if ignored:
+        out_headers["Spb-ignored-params"] = ",".join(ignored)
 
     if p.rules is not None and 200 <= result.status < 300:
         if result.text is None:
