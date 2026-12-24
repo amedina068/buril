@@ -1,0 +1,30 @@
+name: image-scan
+
+# Each week, build main with the newest Debian packages and scan the image. A fixed CVE
+# then shows here before the next release. This workflow does not publish an image.
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --platform linux/amd64 -t pyscrap:scan .
+      # Only a HIGH or CRITICAL finding that has a fix fails the job.
+      - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: pyscrap:scan
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table

@@ -1,0 +1,35 @@
+name: canary
+
+# The challenge canary: scrape public bot-check test pages with the image and report the
+# pass rate. Run it before a browser update and before a release.
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --platform linux/amd64 -t pyscrap:canary .
+      # The script uses only the Python standard library, so the runner Python can run it.
+      - run: |
+          key=$(openssl rand -hex 24)
+          echo "::add-mask::$key"
+          docker run -d --name canary -p 127.0.0.1:8080:8080 --shm-size=1g --cap-drop ALL \
+            --security-opt no-new-privileges -e "PYSCRAP_API_KEYS=[\"$key\"]" pyscrap:canary
+          CANARY_API_KEY=$key python3 scripts/canary.py --base http://127.0.0.1:8080 --out canary.json
+      # The setup line holds a token, so the log shows the other lines only.
+      - if: always()
+        run: |
+          [[ -f canary.json ]] || exit 0
+          { echo '```json'; cat canary.json; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          docker logs --tail 50 canary 2>&1 | grep -v '→ Open'

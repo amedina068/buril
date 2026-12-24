@@ -37,6 +37,18 @@ The project pins `playwright==1.62.*` and `camoufox==0.5.9`. A new browser build
 - Keep a change small. Do not add a feature, a setting or an abstraction that no caller needs.
 - Never log an API key, a proxy password, a session cookie or a setup token.
 
+## Browser updates and releases
+
+A new browser build can change the challenge pass rate. The challenge canary measures the rate on a short list of public bot-check test pages.
+
+1. Before a browser update and before a release, run the canary: `uv run scripts/canary.py --out canary.json`.
+2. After the update, run the canary again. If the pass rate drops, do not merge the update.
+3. To check an image, start it with an API key. Then run `CANARY_API_KEY=<key> python3 scripts/canary.py --base http://127.0.0.1:8080 --out canary.json`.
+
+The script starts pyscrap on a free 127.0.0.1 port with a new data dir. It prints one line with the pass rate and writes the result of each page to the JSON file. The page list is `scripts/canary-pages.toml`. Add only pages that exist for bot-check tests and that allow automated visits. The two control pages have no challenge. If a control page fails, the site can be down. The `canary` workflow checks the image each Monday and on demand.
+
+The `image-scan` workflow builds the image each Monday and scans it with Grype. It fails on a HIGH or CRITICAL finding that has a fix. If it fails, update the package or the base image, and release a new version.
+
 ## Fast loop
 
 The full gate takes 1 to 2 minutes. While you change the code, use these shorter steps:
