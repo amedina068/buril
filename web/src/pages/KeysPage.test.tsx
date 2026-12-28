@@ -204,3 +204,26 @@ test('on a phone each key is a card: the name is a heading, and the values are a
   expect(within(cards[0]!).getByRole('button', { name: `Revoke ${row.name}` })).toBeTruthy()
   expect(within(cards[1]!).queryByRole('button')).toBeNull()
 })
+
+test('a long name wraps in its card, its dialog and the table, and a prefix or a time stays on one line', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+  const name = `qa-key-${'x'.repeat(80)}`
+  const long = { ...row, name, last_used_at: '2026-12-04T10:00:00Z' }
+  const old = { ...row, id: 2, name: 'old', revoked_at: '2026-12-05T10:00:00Z' }
+  answers([200, [long, old, { ...row, id: 3, name: 'full', monthly_quota: 3, used: 3 }]])
+  renderWithClient(<KeysPage />)
+  const card = (await screen.findByRole('heading', { name, level: 2 })).closest('li')!
+  expect(within(card).getByRole('heading').className).toContain('wrap-anywhere')
+  expect(screen.getByRole('rowheader', { name }).className).toContain('wrap-anywhere')
+  for (const prefix of screen.getAllByText('psk_abcd…')) expect(prefix.className).toContain('whitespace-nowrap')
+  for (const time of document.querySelectorAll('time')) expect(time.parentElement!.className).toContain('whitespace-nowrap')
+  // The badge and its text are one flex row with an 8 px gap, on one baseline.
+  for (const badge of document.querySelectorAll('[data-slot=badge]')) {
+    if (badge.textContent !== 'Active') expect(badge.parentElement!.className).toMatch(/flex .*items-baseline gap-x-2/)
+  }
+  expect(screen.getByRole('status').className).toContain('wrap-anywhere')
+  fireEvent.click(within(card).getByRole('button', { name: `Revoke ${name}` }))
+  const dialog = screen.getByRole('alertdialog', { name: 'Revoke key' })
+  expect(within(dialog).getByText(`Revoke ${name}?`, { exact: false }).className).toContain('wrap-anywhere')
+})

@@ -314,3 +314,66 @@ async def test_each_page_and_dialog_has_no_axe_violation(built, live_server, tar
         finally:
             await browser.close()
     assert problems == []
+
+
+async def test_long_names_keep_the_phone_page_and_its_dialogs_on_screen(built, live_server):
+    """A key name of 87 and a proxy label of 100 characters with no space, on a 360 px touch phone."""
+    name, label = "qa-key-" + "x" * 80, "P" * 100
+    wide = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(executable_path=settings().chromium_path or None)
+        try:
+            # A phone grows its layout viewport to the page width. Then it centers a dialog off screen.
+            context = await browser.new_context(
+                viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True
+            )
+            page = await context.new_page()
+
+            async def on_screen(role: str, button_name: str) -> None:
+                button = page.get_by_role(role).get_by_role("button", name=button_name, exact=True)
+                box = await button.bounding_box()
+                assert box, button_name
+                assert box["x"] >= 0, (button_name, box)
+                assert box["x"] + box["width"] <= 360, (button_name, box)
+                await page.get_by_role(role).get_by_role("button", name="Cancel").click()
+
+            await page.goto(f"{live_server}/setup?token={owner.new_token(settings().data_dir)}")
+            await page.get_by_label("Owner password").fill(PASSWORD)
+            await page.get_by_role("button", name="Save password").click()
+            await page.get_by_role("heading", name="Keys").wait_for()
+            await page.get_by_role("button", name="Create key").first.click()
+            await page.get_by_label("Name").fill(name)
+            await page.get_by_role("button", name="Create", exact=True).click()
+            await page.get_by_role("button", name="Done").click()
+            await page.reload()
+            await page.get_by_role("heading", name=name).wait_for()
+            assert await page.evaluate(wide) == 0
+            await page.get_by_role("button", name="Create key").click()
+            await on_screen("dialog", "Create")
+            await page.get_by_role("button", name=f"Revoke {name}").click()
+            await on_screen("alertdialog", "Revoke key")
+
+            await page.goto(f"{live_server}/proxies")
+            await page.get_by_role("button", name="Add proxy").click()
+            await page.get_by_label("Label").fill(label)
+            await page.get_by_label("Proxy URL").fill(
+                "http://user:example-pass@proxy.example.com:8080"
+            )
+            await page.get_by_role("button", name="Save").click()
+            await page.reload()
+            await page.get_by_role("heading", name=label).wait_for()
+            assert await page.evaluate(wide) == 0
+            await page.get_by_role("button", name=f"Edit {label}").click()
+            await on_screen("dialog", "Save")
+            await page.get_by_role("button", name=f"Delete {label}").click()
+            await on_screen("alertdialog", "Delete")
+
+            # On a desktop, the long name wraps, and the prefix of the key stays on one line.
+            await page.set_viewport_size({"width": 1280, "height": 800})
+            await page.goto(f"{live_server}/keys")
+            prefix = page.get_by_role("region", name="Keys").locator("code")
+            # The "…" can be a second box on the same line, so the test counts the line tops.
+            tops = "(code) => new Set([...code.getClientRects()].map((box) => box.top)).size"
+            assert await prefix.evaluate(tops) == 1
+        finally:
+            await browser.close()

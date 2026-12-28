@@ -17,6 +17,16 @@ import { useOnce } from '../useOnce'
 
 const dot = (color: string) => <span aria-hidden="true" className={`me-1.5 inline-block size-2 rounded-full ${color}`} />
 
+/**
+ * The masked proxy URL. It can break only after a run of /, : or @, so a host or a port stays
+ * whole. A part that is wider than the line still breaks, but a table column fits the widest part.
+ */
+const url = (display: string) => (
+  <code className="font-mono wrap-break-word">
+    {display.split(/(?<=[/:@])(?=[^/:@])/).map((part, index) => <Fragment key={index}>{index > 0 && <wbr />}{part}</Fragment>)}
+  </code>
+)
+
 /** The values of a proxy, for a table row and for a phone card. State is a dot and a word. */
 function values(proxy: Proxy): [string, ReactNode][] {
   const check = proxy.last_check_ok
@@ -24,13 +34,13 @@ function values(proxy: Proxy): [string, ReactNode][] {
     : `Failed: ${proxy.last_check_error}`
   return [
     ['Proxy', proxy.error ? <span className="text-garnet">{proxy.error}</span>
-      : <code className="font-mono break-all text-muted-foreground">{proxy.display}</code>],
+      : <span className="text-muted-foreground">{url(proxy.display)}</span>],
     ['Country', proxy.country?.toUpperCase() ?? 'Any'],
     ['Premium', proxy.premium ? 'Yes' : 'No'],
     ['Enabled', <>{dot(proxy.enabled ? 'bg-jade' : 'bg-muted-foreground')}{proxy.enabled ? 'Yes' : 'No'}</>],
     ['Last check', proxy.last_check_at ? (
       <>
-        {dot(proxy.last_check_ok ? 'bg-jade' : 'bg-garnet')}<Time iso={proxy.last_check_at} />
+        <span className="whitespace-nowrap">{dot(proxy.last_check_ok ? 'bg-jade' : 'bg-garnet')}<Time iso={proxy.last_check_at} /></span>
         <span className="block text-muted-foreground">{check}</span>
       </>
     ) : 'Never'],
@@ -92,7 +102,7 @@ export function ProxiesPage() {
         </div>
         <Button onClick={() => open(() => setEditing('new'))}><Plus aria-hidden="true" />Add proxy</Button>
       </div>
-      <StatusLine tone={result[1]}>{result[0] || (list.isPending && 'Loading the proxies…')}</StatusLine>
+      <StatusLine tone={result[1]} className="wrap-anywhere">{result[0] || (list.isPending && 'Loading the proxies…')}</StatusLine>
       {list.isPending && <ListSkeleton />}
       <ListError what="proxies" query={list} />
       {list.data?.length === 0 && (
@@ -113,7 +123,7 @@ export function ProxiesPage() {
                 <tbody>
                   {list.data.map((proxy) => (
                     <tr key={proxy.id} className={cn(!proxy.enabled && 'text-muted-foreground')}>
-                      <TableHead scope="row">{proxy.label}</TableHead>
+                      <TableHead scope="row" className="wrap-anywhere">{proxy.label}</TableHead>
                       {values(proxy).map(([name, value]) => <TableCell key={name}>{value}</TableCell>)}
                       <TableCell>{actions(proxy)}</TableCell>
                     </tr>
@@ -124,8 +134,8 @@ export function ProxiesPage() {
           </div>
           <ul aria-label="Proxies" className="my-4 grid gap-3 sm:hidden">
             {list.data.map((proxy) => (
-              <li key={proxy.id} className={cn('rounded-xl border bg-card p-4', !proxy.enabled && 'text-muted-foreground')}>
-                <h2 className="mb-3 text-base font-semibold">{proxy.label}</h2>
+              <li key={proxy.id} className={cn('min-w-0 rounded-xl border bg-card p-4', !proxy.enabled && 'text-muted-foreground')}>
+                <h2 className="mb-3 text-base font-semibold wrap-anywhere">{proxy.label}</h2>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                   {values(proxy).map(([name, value]) => (
                     <Fragment key={name}><dt className="text-muted-foreground">{name}</dt><dd className="min-w-0">{value}</dd></Fragment>
@@ -226,8 +236,8 @@ function DeleteProxy({ proxy, onClose }: { proxy: Proxy; onClose: Close }) {
     () => `Proxy ${proxy.label} deleted.`)
   return (
     <Dialog title="Delete proxy" onClose={() => onClose()} initialFocus={cancel} alert>
-      <p className="my-4">Delete {proxy.label}? Requests stop using this proxy at once.</p>
-      {!proxy.error && <p className="my-4">Proxy URL: <code className="font-mono break-all">{proxy.display}</code></p>}
+      <p className="my-4 wrap-anywhere">Delete {proxy.label}? Requests stop using this proxy at once.</p>
+      {!proxy.error && <p className="my-4">Proxy URL: {url(proxy.display)}</p>}
       {remove.error && <p role="alert" className="my-4 text-garnet">{remove.error.message}</p>}
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="outline" ref={cancel} onClick={() => onClose()}>Cancel</Button>
