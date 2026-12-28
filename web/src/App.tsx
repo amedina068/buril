@@ -157,7 +157,7 @@ function ThemeGroup() {
       <legend className="float-left">Theme</legend>
       <span className="inline-flex rounded-full border bg-background p-0.5">
         {THEMES.map(([value, label]) => (
-          <label key={value} className="cursor-pointer rounded-full px-3 py-1 transition-colors duration-120 hover:text-foreground has-checked:bg-muted has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring forced-colors:has-checked:underline pointer-coarse:py-2.5">
+          <label key={value} className="cursor-pointer rounded-full px-3 py-1 transition-colors duration-120 hover:text-foreground has-checked:bg-muted has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring forced-colors:has-checked:underline pointer-coarse:py-3">
             <input type="radio" name="theme" className="sr-only" checked={theme === value}
               onChange={() => {
                 setTheme(value)

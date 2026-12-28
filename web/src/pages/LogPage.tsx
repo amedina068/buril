@@ -169,10 +169,11 @@ export function LogPage() {
                     <td className={cn(CELL, 'text-end')}>{row.duration_ms.toLocaleString()} ms</td>
                     {/* The error takes the width that is left. */}
                     <td className={cn(CELL, 'w-full max-w-0')}>
-                      {/* One line in the row. A click, a tap or Enter shows the full text. */}
+                      {/* One line in the row. A click, a tap or Enter shows the full text.
+                          On a touch screen, the summary also covers the cell padding: a target of 44 px. */}
                       {row.error && (
                         <details className="group">
-                          <summary className="block min-w-40 cursor-pointer truncate group-open:whitespace-normal [&::-webkit-details-marker]:hidden">
+                          <summary className="block min-w-40 cursor-pointer truncate group-open:whitespace-normal pointer-coarse:-my-1.5 pointer-coarse:py-3 [&::-webkit-details-marker]:hidden">
                             {row.error}
                           </summary>
                         </details>

@@ -418,3 +418,69 @@ async def test_local_times_with_a_long_zone_name_keep_the_phone_page_on_screen(b
             assert await times.first.evaluate(tops) == 1
         finally:
             await browser.close()
+
+
+# On or open: a check box, a radio, or the details of a summary.
+STATE = "(el) => el.matches('summary') ? el.parentElement.open : el.checked"
+
+
+async def test_each_small_control_has_a_touch_target_of_44_px(built, live_server):
+    """On a 360 px touch phone, the label row or the summary is the target, and a tap on its edge works."""
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(executable_path=settings().chromium_path or None)
+        try:
+            # No zoom-in of the dialog, so the test measures the final size.
+            context = await browser.new_context(
+                viewport={"width": 360, "height": 740},
+                is_mobile=True,
+                has_touch=True,
+                reduced_motion="reduce",
+            )
+            page = await context.new_page()
+
+            async def target(control: Locator) -> None:
+                name = await control.evaluate("(el) => el.closest('label, summary').textContent")
+                hit = control.locator("xpath=ancestor-or-self::*[self::label or self::summary][1]")
+                await hit.evaluate("(el) => el.scrollIntoView({block: 'center', inline: 'center'})")
+                box = await hit.bounding_box()
+                assert box, name
+                assert box["width"] >= 44, (name, box)
+                assert box["height"] >= 44, (name, box)
+                # A tap 2 px above the bottom edge changes the control.
+                before = await control.evaluate(STATE)
+                await page.touchscreen.tap(box["x"] + 22, box["y"] + box["height"] - 2)
+                await page.wait_for_function(
+                    f"([el, before]) => ({STATE})(el) !== before",
+                    arg=[await control.element_handle(), before],
+                    timeout=2000,
+                )
+
+            await page.goto(f"{live_server}/setup?token={owner.new_token(settings().data_dir)}")
+            await page.get_by_label("Owner password").fill(PASSWORD)
+            await page.get_by_role("button", name="Save password").click()
+            await page.get_by_role("heading", name="Keys").wait_for()
+            # System is on at the start, so each tap turns a radio on.
+            for theme in ("Light", "Dark", "System"):
+                await target(page.get_by_role("radio", name=theme))
+
+            await page.goto(f"{live_server}/playground")
+            for name in ("Render JavaScript", "Block images and fonts", "Premium proxy"):
+                await target(page.get_by_role("checkbox", name=name))
+
+            add_log_rows()
+            await page.goto(f"{live_server}/log")
+            await target(page.get_by_role("checkbox", name="Errors only"))
+            await target(page.locator("summary", has_text="Blocked."))
+
+            # The Edit dialog has both check boxes. The Add dialog has no "Enabled".
+            await page.goto(f"{live_server}/proxies")
+            await page.get_by_role("button", name="Add proxy").click()
+            await page.get_by_label("Label").fill("phone")
+            await page.get_by_label("Proxy URL").fill("http://proxy.example.com:8080")
+            await page.get_by_role("button", name="Save").click()
+            await page.get_by_role("button", name="Edit phone").click()
+            dialog = page.get_by_role("dialog")
+            for name in ("Premium proxy", "Enabled"):
+                await target(dialog.get_by_role("checkbox", name=name))
+        finally:
+            await browser.close()
