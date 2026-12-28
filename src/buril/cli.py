@@ -428,7 +428,7 @@ def key_revoke(args: argparse.Namespace) -> int:
             args.command, {}, [error("full_key", "This is a full key.", fix)], 2, as_json=args.json
         )
     try:
-        key = in_db(lambda conn: keys.revoke(conn, args.ref))
+        key, newly = in_db(lambda conn: keys.revoke(conn, args.ref))
     except keys.UnknownKey:
         problem = error("unknown_key", f"No key has the id or prefix {args.ref[:8]}.", see)
         return emit(args.command, {}, [problem], 2, as_json=args.json)
@@ -437,7 +437,7 @@ def key_revoke(args: argparse.Namespace) -> int:
         return emit(args.command, {}, [error("ambiguous_key", message, see)], 2, as_json=args.json)
     except BootFailed as exc:
         return emit(args.command, {}, [exc.problem], as_json=args.json)
-    if key["revoked_at"]:
+    if not newly:
         message = f"Key {key['id']} was already revoked at {key['revoked_at']}."
         fix = "No action is necessary. The key stays revoked."
         return emit(

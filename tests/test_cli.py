@@ -128,10 +128,13 @@ def test_key_create_list_and_revoke(capsys):
     assert key["key"] not in json.dumps(listed)
     assert listed["data"]["keys"][0]["monthly_quota"] == 10
     assert run(capsys, "key:revoke", "99")[0] == 2
-    assert run(capsys, "key:revoke", key["prefix"])[0] == 0
+    code, revoked = run(capsys, "key:revoke", key["prefix"])
+    assert code == 0
+    assert revoked["data"]["revoked_at"]
     code, again = run(capsys, "key:revoke", str(key["id"]))
     assert code == 3
     assert again["errors"][0]["code"] == "already_revoked"
+    assert again["data"]["revoked_at"] == revoked["data"]["revoked_at"]
     assert run(capsys, "key:create", "--name", "x", "--quota", "0")[0] == 2
 
     run(capsys, "key:create", "--name", "a")

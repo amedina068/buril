@@ -31,9 +31,12 @@ def test_create_returns_the_key_once_and_list_has_no_hash(conn, frozen_clock):
 def test_revoke_by_id_or_prefix_sets_revoked_at(conn, frozen_clock):
     first = keys.create(conn, "a")
     second = keys.create(conn, "b")
-    assert keys.revoke(conn, str(first["id"]))["revoked_at"] is None
-    assert keys.revoke(conn, second["prefix"])["revoked_at"] is None
-    assert keys.revoke(conn, str(first["id"]))["revoked_at"] == "2026-01-15T12:00:00Z"
+    now = "2026-01-15T12:00:00Z"
+    revoked, newly = keys.revoke(conn, str(first["id"]))
+    assert (revoked["revoked_at"], newly) == (now, True)
+    assert revoked == keys.list_keys(conn)[0]
+    assert keys.revoke(conn, second["prefix"])[0]["revoked_at"] == now
+    assert keys.revoke(conn, str(first["id"])) == (revoked, False)
     with pytest.raises(keys.UnknownKey):
         keys.revoke(conn, "psk_none")
     with pytest.raises(keys.UnknownKey):

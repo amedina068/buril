@@ -97,8 +97,10 @@ class AmbiguousKey(LookupError):
     pass
 
 
-def revoke(conn: sqlite3.Connection, ref: str) -> dict[str, Any]:
-    """Revoke the one key with this id or prefix. Return the key as it was before.
+def revoke(conn: sqlite3.Connection, ref: str) -> tuple[dict[str, Any], bool]:
+    """Revoke the one key with this id or prefix. Return the key after the revoke.
+
+    The flag is True when this call revoked the key, and False when it was already revoked.
 
     A ref of digits only is an id. Run this in one BEGIN IMMEDIATE transaction, for example
     in Database.write, so that the read and the update see the same row.
@@ -111,12 +113,12 @@ def revoke(conn: sqlite3.Connection, ref: str) -> dict[str, Any]:
         raise UnknownKey(ref)
     if len(found) > 1:
         raise AmbiguousKey(ref)
-    if found[0]["revoked_at"] is None:
-        conn.execute(
-            "UPDATE api_keys SET revoked_at = ? WHERE id = ?",
-            (clock.iso(clock.now()), found[0]["id"]),
-        )
-    return found[0]
+    key = found[0]
+    if key["revoked_at"] is not None:
+        return key, False
+    revoked_at = clock.iso(clock.now())
+    conn.execute("UPDATE api_keys SET revoked_at = ? WHERE id = ?", (revoked_at, key["id"]))
+    return {**key, "revoked_at": revoked_at}, True
 
 
 def find(conn: sqlite3.Connection, key: str) -> Key | None:
