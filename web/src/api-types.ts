@@ -399,18 +399,12 @@ export type components = {
             /** Label */
             label: string;
             /** Url */
-            url?: string | null;
+            url: string | null;
             /** Country */
-            country?: string | null;
-            /**
-             * Premium
-             * @default false
-             */
+            country: string | null;
+            /** Premium */
             premium: boolean;
-            /**
-             * Enabled
-             * @default true
-             */
+            /** Enabled */
             enabled: boolean;
         };
         /** ProxyRow */

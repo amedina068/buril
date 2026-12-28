@@ -67,6 +67,11 @@ NUMBER = "Use a whole number above 0, or leave it empty."
         ({"name": "a", "monthly_quota": 99999999999999999999}, NUMBER, "monthly_quota"),
         ({"name": "a", "max_concurrency": "9" * 5000}, NUMBER, "max_concurrency"),
         ({"name": "a", "max_concurrency": "two"}, NUMBER, "max_concurrency"),
+        ({"name": "q", "monthly_quota": True}, NUMBER, "monthly_quota"),
+        ({"name": "q", "monthly_quota": False}, NUMBER, "monthly_quota"),
+        ({"name": "q", "monthly_quota": "3"}, NUMBER, "monthly_quota"),
+        ({"name": "q", "monthly_quota": 3.0}, NUMBER, "monthly_quota"),
+        ({"name": "q", "max_concurrency": True}, NUMBER, "max_concurrency"),
     ],
 )
 def test_a_bad_key_gets_the_plain_text_of_its_field(admin, body, message, field):
@@ -108,7 +113,8 @@ def test_proxy_answers_show_display_and_never_the_password(admin, forward_proxy)
     added = admin.post("/admin/api/proxies", json={"label": "a", "url": forward_proxy.url})
     assert added.json()["display"] == f"http://proxyuser:***@127.0.0.1:{forward_proxy.port}"
     path = f"/admin/api/proxies/{added.json()['id']}"
-    edited = admin.put(path, json={"label": " b ", "country": "US", "enabled": False})
+    change = {"label": " b ", "url": None, "country": "US", "premium": False, "enabled": False}
+    edited = admin.put(path, json=change)
     assert [edited.json()[k] for k in ("label", "country", "enabled")] == ["b", "us", False]
     bad = admin.post("/admin/api/proxies", json={"label": "c", "url": f"ftp://u:{PASSWORD}@h"})
     assert (bad.status_code, bad.json()["field"]) == (422, "url")

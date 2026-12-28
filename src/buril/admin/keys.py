@@ -3,7 +3,13 @@
 from typing import Annotated, TypedDict
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ValidationError, ValidatorFunctionWrapHandler, WrapValidator
+from pydantic import (
+    BaseModel,
+    StrictInt,
+    ValidationError,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+)
 from pydantic_core import PydanticCustomError
 
 from .. import clock, keys
@@ -18,7 +24,8 @@ LIST = (
 
 
 def _number(value: object, handler: ValidatorFunctionWrapHandler) -> int | None:
-    # keys.create checks the range. Here, a value that is not an int gets the same text.
+    # keys.create checks the range. Here, a value that is not a JSON integer gets the same
+    # text. StrictInt refuses true, "3" and 3.0, which lax mode turns into numbers.
     try:
         number: int | None = handler(value)
     except ValidationError:
@@ -26,7 +33,7 @@ def _number(value: object, handler: ValidatorFunctionWrapHandler) -> int | None:
     return number
 
 
-Number = Annotated[int | None, WrapValidator(_number)]
+Number = Annotated[StrictInt | None, WrapValidator(_number)]
 
 
 class KeyFields(TypedDict):
