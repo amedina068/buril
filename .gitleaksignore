@@ -1,0 +1,3 @@
+# gitleaks false positives in git history. One fingerprint per line: <commit>:<file>:<rule>:<line>.
+# The README env key example (a placeholder) in the rename commit. The line now has a gitleaks:allow comment.
+e41067dd1b903a6a4cbe0978e3903d2c863af141:README.md:generic-api-key:108

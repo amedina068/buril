@@ -181,6 +181,9 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
 
 async def test_each_page_and_dialog_has_no_axe_violation(built, live_server, target):
     """Light and dark theme, 1280 and 320 px. Set ADMIN_UI_SHOTS to a folder to keep screenshots."""
+    if not AXE.is_file():
+        # The image has no web dev packages. The CI gate has them and runs this test.
+        pytest.skip("axe-core is not installed. Run: cd web && npm ci")
     shots = os.environ.get("ADMIN_UI_SHOTS")
     problems: list[str] = []
     async with async_playwright() as p:

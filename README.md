@@ -109,7 +109,7 @@ Create keys on the Keys page or with `buril key:create --name <name> [--quota N]
 
 Usage counts only a request that the target answered, with any status. A key with a quota reserves one request before the fetch. If the target does not answer, buril gives the request back. Thus parallel requests cannot go past the quota. A request in flight shows in the usage.
 
-You can also set keys in the environment: `BURIL_API_KEYS='["<a long random key>"]'`. Env keys have no quota and no concurrency limit. buril does not hash env keys, so anyone who can read the environment can read them. Use long random values.
+You can also set keys in the environment: `BURIL_API_KEYS='["<a long random key>"]'`. Env keys have no quota and no concurrency limit. buril does not hash env keys, so anyone who can read the environment can read them. Use long random values. <!-- gitleaks:allow (a placeholder, not a key) -->
 
 ## Proxy pool
 
