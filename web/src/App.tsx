@@ -78,6 +78,14 @@ function Boot({ query }: { query: { error: Error | null; refetch: () => unknown 
 const NAV = 'fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 border-t bg-background pb-[env(safe-area-inset-bottom)] sm:static sm:flex sm:self-stretch sm:border-0 sm:bg-transparent sm:p-0'
 const TAB = 'relative flex h-14 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-colors duration-120 hover:text-foreground aria-[current=page]:text-foreground sm:h-auto sm:flex-row sm:gap-2 sm:px-3 sm:text-sm after:absolute after:inset-x-3 after:top-0 after:h-0.5 aria-[current=page]:after:bg-gold-ink sm:after:top-auto sm:after:bottom-0'
 const FRAME = 'mx-auto w-full max-w-6xl px-4 sm:px-6'
+// The skip link shows only while it has the focus. It is the first focus stop of the page.
+const SKIP = 'sr-only z-20 rounded-md border bg-background px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:start-4 focus:top-2'
+
+/** Move the focus to the page heading. The URL keeps no hash, so the route stays the same. */
+function skip(event: MouseEvent<HTMLAnchorElement>) {
+  event.preventDefault()
+  focusHeading()
+}
 
 function Shell({ path }: { path: string }) {
   const client = useQueryClient()
@@ -91,7 +99,8 @@ function Shell({ path }: { path: string }) {
     }, (e: Error) => setError(e.message))
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-10 border-b bg-background/90">
+      <a href="#main" className={SKIP} onClick={skip}>Skip to main content</a>
+      <header className="sticky top-0 z-10 border-b bg-background">
         <div className={`${FRAME} flex h-14 items-center gap-6`}>
           <Wordmark />
           <nav aria-label="Main" className={NAV}>
@@ -103,14 +112,15 @@ function Shell({ path }: { path: string }) {
               </a>
             ))}
           </nav>
-          <Button variant="ghost" className="ms-auto -me-2 text-muted-foreground hover:text-foreground max-sm:w-11 max-sm:px-0" onClick={logOut}>
+          {/* Below 768 px, the button shows only its icon, so the header fits at 640 px (200 percent zoom). */}
+          <Button variant="ghost" className="ms-auto -me-2 text-muted-foreground hover:text-foreground max-md:w-11 max-md:px-0" onClick={logOut}>
             <LogOut aria-hidden="true" />
-            <span className="max-sm:sr-only">Log out on all devices</span>
+            <span className="max-md:sr-only">Log out on all devices</span>
           </Button>
         </div>
         {error && <p role="alert" className={`${FRAME} my-4 text-garnet`}>{error}</p>}
       </header>
-      <main className={`${FRAME} flex-1 pt-10 pb-16`}>
+      <main id="main" className={`${FRAME} flex-1 pt-10 pb-16`}>
         <Suspense>
           {page ? <page.Page /> : (
             <>

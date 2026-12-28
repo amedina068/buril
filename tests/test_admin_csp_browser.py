@@ -31,11 +31,26 @@ AXE_RUN = """async () => {
   const where = (v) => v.nodes.map((n) => `${n.target} ${n.any[0]?.message ?? ''}`).join(' | ')
   return [...wide, ...violations.map((v) => `${v.id} ${where(v)}`)]
 }"""
+# 640 px is a 1280 px window at 200 percent zoom. The page must not scroll sideways from there up.
+WIDE = "document.documentElement.scrollWidth > innerWidth"
+# The alpha of the header background, 0 to 255. Content must not show through the sticky header.
+HEADER_ALPHA = """() => {
+  const ctx = document.createElement('canvas').getContext('2d')
+  ctx.fillStyle = getComputedStyle(document.querySelector('header')).backgroundColor
+  ctx.fillRect(0, 0, 1, 1)
+  return ctx.getImageData(0, 0, 1, 1).data[3]
+}"""
+# Move the focus to the start of the page. A blur() keeps the old focus point in Chromium.
+TOP = """() => {
+  document.body.tabIndex = -1
+  document.body.focus()
+  document.body.removeAttribute('tabindex')
+}"""
 # The focused element, or the label of a hidden radio, must have an outline in forced-colors mode.
 # At the end of the tab order, the focus leaves the page. Then the body is the active element.
 NO_OUTLINE = """() => {
   const focused = document.activeElement
-  const shown = focused.classList.contains('sr-only') ? focused.closest('label') : focused
+  const shown = (focused.classList.contains('sr-only') && focused.closest('label')) || focused
   const none = focused !== document.body && getComputedStyle(shown).outlineStyle === 'none'
   return none ? focused.outerHTML.slice(0, 80) : null
 }"""
@@ -174,6 +189,10 @@ async def test_each_page_and_dialog_has_no_axe_violation(built, live_server, tar
             await page.add_init_script(path=AXE)
 
             async def check(name: str) -> None:
+                for width in (640, 700):
+                    await page.set_viewport_size({"width": width, "height": 400})
+                    if await page.evaluate(WIDE):
+                        problems.append(f"{name} {width}: the page scrolls sideways")
                 for scheme in ("light", "dark"):
                     # 1280 px is last, so the next steps click in the desktop layout.
                     for width in (320, 1280):
@@ -207,6 +226,19 @@ async def test_each_page_and_dialog_has_no_axe_violation(built, live_server, tar
             await page.get_by_role("button", name="Save password").click()
             await page.get_by_role("heading", name="Keys").wait_for()
             await check("keys-empty")
+            assert await page.evaluate(HEADER_ALPHA) == 255
+
+            # From the top of the page, the first Tab stop is the skip link, and it shows.
+            # Enter moves the focus into main. The focus on the body is a Tab from the address bar.
+            await page.evaluate(TOP)
+            await page.keyboard.press("Tab")
+            skip = page.get_by_role("link", name="Skip to main content")
+            assert await skip.evaluate("(link) => link === document.activeElement")
+            box = await skip.bounding_box()
+            assert box is not None
+            assert box["width"] > 100
+            await page.keyboard.press("Enter")
+            assert await page.evaluate("document.activeElement.closest('main') !== null")
 
             await page.get_by_role("button", name="Create key").first.click()
             await check("keys-create")

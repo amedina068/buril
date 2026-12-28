@@ -105,3 +105,17 @@ test('the theme group sets the theme and keeps it', async () => {
   expect(document.documentElement.dataset['theme']).toBeUndefined()
   expect(localStorage.getItem('theme')).toBeNull()
 })
+
+test('the skip link is the first focus stop and moves the focus to the page heading', async () => {
+  answers(READY, [204], [200, []])
+  renderWithClient(<App />)
+  const heading = await screen.findByRole('heading', { name: 'Keys' })
+  const skip = screen.getByRole('link', { name: 'Skip to main content' })
+  expect(document.querySelector('a[href], button, input')).toBe(skip)
+  expect(skip.getAttribute('href')).toBe('#main')
+  expect(document.getElementById('main')?.tagName).toBe('MAIN')
+  skip.focus()
+  fireEvent.click(skip)
+  expect(document.activeElement).toBe(heading)
+  expect(location.hash).toBe('')
+})
