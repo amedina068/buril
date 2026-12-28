@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The challenge canary. Scrape public bot-check test pages and report the pass rate.
 
-With no --base, start `pyscrap serve` from this checkout on a free 127.0.0.1 port with a new
+With no --base, start `buril serve` from this checkout on a free 127.0.0.1 port with a new
 data dir. With --base, use that server and the API key in CANARY_API_KEY. Print the pass rate
 and write each result to --out. Exit codes: 0 all passed, 1 a page failed, 2 no server or bad input.
 """
@@ -27,7 +27,7 @@ from typing import Any
 
 PAGES = Path(__file__).with_name("canary-pages.toml")
 KEYS = {"name": str, "url": str, "render_js": bool, "expect": str}
-# More than the default pyscrap timeout of 140 s, so pyscrap ends a slow request first.
+# More than the default buril timeout of 140 s, so buril ends a slow request first.
 REQUEST_TIMEOUT = 170
 
 
@@ -79,14 +79,14 @@ def ready(base: str, server: subprocess.Popen[bytes] | None) -> bool:
 
 @contextmanager
 def local_server(data_dir: Path) -> Generator[tuple[str, str, subprocess.Popen[bytes]]]:
-    """Run `pyscrap serve` on a free loopback port. Drop its output: it holds a setup token."""
+    """Run `buril serve` on a free loopback port. Drop its output: it holds a setup token."""
     key = secrets.token_urlsafe(24)
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    env = os.environ | {"PYSCRAP_HOST": "127.0.0.1", "PYSCRAP_PORT": str(port)}
-    env |= {"PYSCRAP_DATA_DIR": str(data_dir), "PYSCRAP_API_KEYS": json.dumps([key])}
-    serve = "import sys; from pyscrap.cli import main; sys.exit(main(['serve']))"
+    env = os.environ | {"BURIL_HOST": "127.0.0.1", "BURIL_PORT": str(port)}
+    env |= {"BURIL_DATA_DIR": str(data_dir), "BURIL_API_KEYS": json.dumps([key])}
+    serve = "import sys; from buril.cli import main; sys.exit(main(['serve']))"
     quiet = subprocess.DEVNULL
     # The data dir is the working dir, so the server reads no .env file of a checkout.
     server = subprocess.Popen(  # noqa: S603 (a fixed command)
@@ -127,7 +127,7 @@ def run(base: str, key: str, pages: list[dict[str, Any]], out: Path) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True, help="the JSON result file")
-    parser.add_argument("--base", help="the URL of a running pyscrap, for example an image")
+    parser.add_argument("--base", help="the URL of a running buril, for example an image")
     args = parser.parse_args(argv)
     try:
         pages = load_pages(PAGES.read_text())
@@ -143,12 +143,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"canary: {args.base}/health did not answer.", file=sys.stderr)
     else:
         with (
-            tempfile.TemporaryDirectory(prefix="pyscrap-canary-") as folder,
+            tempfile.TemporaryDirectory(prefix="buril-canary-") as folder,
             local_server(Path(folder)) as (base, key, server),
         ):
             if ready(base, server):
                 return run(base, key, pages, args.out)
-        print("canary: pyscrap serve did not start. Run it alone to see why.", file=sys.stderr)
+        print("canary: buril serve did not start. Run it alone to see why.", file=sys.stderr)
     return 2
 
 

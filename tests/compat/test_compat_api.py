@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from pyscrap.config import settings
+from buril.config import settings
 
 from .compat_check import check, expand, scrape
 

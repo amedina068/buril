@@ -4,7 +4,7 @@ import pytest
 from cryptography.fernet import Fernet
 from fixtures.race import race
 
-from pyscrap import keyfile
+from buril import keyfile
 
 
 def mode(path):
@@ -40,7 +40,7 @@ def test_the_two_derived_keys_differ(tmp_path):
 
 def test_two_processes_read_the_same_key(tmp_path):
     data = tmp_path / "data"
-    code = f"from pyscrap import keyfile\nprint(keyfile.load_secret_key(Path({str(data)!r})).hex())"
+    code = f"from buril import keyfile\nprint(keyfile.load_secret_key(Path({str(data)!r})).hex())"
     results = race(tmp_path, code, count=8)
     assert {(status, err) for status, _, err in results} == {(0, "")}
     assert len({out for _, out, _ in results}) == 1

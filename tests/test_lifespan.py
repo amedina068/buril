@@ -1,7 +1,7 @@
 import pytest
 
-from pyscrap import cloudflare, db, fetch
-from pyscrap.app import create_app, lifespan
+from buril import cloudflare, db, fetch
+from buril.app import create_app, lifespan
 
 
 async def test_an_error_at_yield_still_closes_the_browsers_and_the_database(monkeypatch):

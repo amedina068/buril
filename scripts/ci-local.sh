@@ -23,7 +23,7 @@ uv audit --frozen --no-dev --preview-features audit-command \
 uv run ruff check
 uv run ruff format --check
 uv run mypy
-# Branch coverage of src/pyscrap without the browser tests. The floor is the measured value.
+# Branch coverage of src/buril without the browser tests. The floor is the measured value.
 # Python dev mode adds the asyncio debug checks and the memory allocator checks.
 PYTHONDEVMODE=1 uv run pytest -q -m "not browser" -n auto --cov --cov-report=term:skip-covered --cov-fail-under=92
 

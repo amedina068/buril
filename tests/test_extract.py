@@ -1,6 +1,6 @@
 import pytest
 
-from pyscrap.extract import RuleError, extract
+from buril.extract import RuleError, extract
 
 PAGE = """
 <html><head><title>T</title>

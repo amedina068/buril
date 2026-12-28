@@ -4,9 +4,9 @@ import time
 
 from test_audit_cloudflare import FakePage, use_page
 
-from pyscrap import cloudflare, fetch, requestlog
-from pyscrap.params import parse_scrape_params
-from pyscrap.scrape import run_scrape
+from buril import cloudflare, fetch, requestlog
+from buril.params import parse_scrape_params
+from buril.scrape import run_scrape
 
 
 async def test_a_camoufox_page_says_that_camoufox_served_it(monkeypatch):

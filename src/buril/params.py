@@ -1,7 +1,7 @@
 """Parse and check the query params of one scrape request.
 
 The scrape route and the playground both use parse_scrape_params().
-pyscrap ignores the params that it does not read. The answer lists them in Spb-ignored-params.
+buril ignores the params that it does not read. The answer lists them in Spb-ignored-params.
 """
 
 import json
@@ -27,7 +27,7 @@ UNSUPPORTED = (
     "ai_query",
     "ai_extract_rules",
 )
-# The params that pyscrap reads. Spb-ignored-params lists the other params of a request.
+# The params that buril reads. Spb-ignored-params lists the other params of a request.
 READ = {"api_key", "url", "extract_rules", "render_js", "forward_headers", "block_resources"}
 READ |= {"wait_for", "wait", "timeout", "country_code", "premium_proxy", "return_page_source"}
 READ |= {"cookies", "return_page_text"}
@@ -132,7 +132,7 @@ def parse_scrape_params(params: Mapping[str, str]) -> ScrapeParams:
 def _cookie_header(raw: str) -> str | None:
     """Return the Cookie header for the ScrapingBee cookies format: `a=1,path=/;b=2`.
 
-    pyscrap sends the cookies only to the origin of url. It does not use the attributes
+    buril sends the cookies only to the origin of url. It does not use the attributes
     after a comma. An error text does not show the value, because a cookie can be a secret.
     """
     if len(raw) > MAX_COOKIES:
@@ -150,7 +150,7 @@ def _cookie_header(raw: str) -> str | None:
 
 
 def _ignored(params: Mapping[str, str]) -> tuple[str, ...]:
-    """Return the names that pyscrap does not read, up to MAX_IGNORED characters in all."""
+    """Return the names that buril does not read, up to MAX_IGNORED characters in all."""
     names: list[str] = []
     size = 0
     for name in (quote(n, safe="") for n in params if n not in READ):

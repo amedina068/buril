@@ -1,9 +1,9 @@
 # Build the image from this checkout and run it: docker compose up -d
 # The port binds to localhost only. To serve other hosts, put an HTTPS proxy in front.
 services:
-  pyscrap:
+  buril:
     build: .
-    image: pyscrap:local
+    image: buril:local
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

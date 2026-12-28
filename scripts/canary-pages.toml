@@ -1,6 +1,6 @@
 # The pages of the challenge canary (scripts/canary.py). Each page exists for scraper or
-# bot-check tests, and its robots.txt allows the path. A page passes when pyscrap answers
-# 200 and the page holds the `expect` text. The pages run in this order on one pyscrap.
+# bot-check tests, and its robots.txt allows the path. A page passes when buril answers
+# 200 and the page holds the `expect` text. The pages run in this order on one buril.
 
 # The controls have no challenge. JavaScript writes the authors of the second page.
 [[page]]

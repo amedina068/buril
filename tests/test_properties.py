@@ -7,10 +7,10 @@ from urllib.parse import quote, urlsplit
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from pyscrap.extract import RuleError, extract
-from pyscrap.guard import url_problem
-from pyscrap.params import READ, ParamError, parse_scrape_params
-from pyscrap.redact import redact
+from buril.extract import RuleError, extract
+from buril.guard import url_problem
+from buril.params import READ, ParamError, parse_scrape_params
+from buril.redact import redact
 
 # The gate runs the same examples each time. The deadline finds a slow regex, not a slow machine.
 FAST = settings(max_examples=200, deadline=1000, derandomize=True, database=None)

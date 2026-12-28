@@ -26,7 +26,7 @@
     "request": {"params": {"api_key": "{api_key}", "render_js": "false"}},
     "expect": {"status": 400, "json": {"message": "The url parameter is required"}, "headers": {"spb-cost": "0"}}},
   "private-target": {
-    "env": {"PYSCRAP_ALLOW_PRIVATE": "false"},
+    "env": {"BURIL_ALLOW_PRIVATE": "false"},
     "request": {"params": {"api_key": "{api_key}", "url": "{target}/html", "render_js": "false"}},
     "expect": {"status": 400, "json": {"message": "the host 127.0.0.1 is not a public address"}, "headers": {"spb-cost": "0"}}},
   "bad-scheme": {
@@ -67,7 +67,7 @@
     "request": {"params": {"api_key": "{api_key}", "url": "{target}/slow?s=3", "render_js": "false", "timeout": "1500"}},
     "expect": {"status": 500, "json": {"message": "The target did not answer in 1.5 s"}}},
   "timeout-cap": {
-    "env": {"PYSCRAP_TIMEOUT": "0.5"},
+    "env": {"BURIL_TIMEOUT": "0.5"},
     "request": {"params": {"api_key": "{api_key}", "url": "{target}/slow?s=3", "render_js": "false", "timeout": "10000"}},
     "expect": {"status": 500, "json": {"message": "The target did not answer in 0.5 s"}}},
   "timeout-in-time": {

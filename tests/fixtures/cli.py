@@ -1,6 +1,6 @@
 import json
 
-from pyscrap import cli
+from buril import cli
 
 
 def run(capsys, *argv):

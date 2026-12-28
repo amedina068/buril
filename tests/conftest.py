@@ -14,10 +14,10 @@ from fastapi.testclient import TestClient
 from fixtures.target import TargetServer
 from playwright.async_api import async_playwright
 
-from pyscrap import clock, cloudflare, fetch, owner
-from pyscrap.app import create_app
-from pyscrap.config import Settings, settings
-from pyscrap.db import Database, migrate
+from buril import clock, cloudflare, fetch, owner
+from buril.app import create_app
+from buril.config import Settings, settings
+from buril.db import Database, migrate
 
 TEST_KEY = "test-key"
 
@@ -50,7 +50,7 @@ def _camoufox_installed() -> bool:
 def pytest_collection_modifyitems(config, items):
     """Skip the browser tests when a browser is missing. It runs after the -m deselection.
 
-    With PYSCRAP_REQUIRE_BROWSERS=1, a missing browser stops the run with exit code 1.
+    With BURIL_REQUIRE_BROWSERS=1, a missing browser stops the run with exit code 1.
     """
     # The marker, not the keywords: a keyword can also be a parameter id or a test name.
     browser_items = [item for item in items if item.get_closest_marker("browser")]
@@ -61,9 +61,9 @@ def pytest_collection_modifyitems(config, items):
     if not missing:
         return
     reason = f"browser not found: {', '.join(missing)}"
-    if os.environ.get("PYSCRAP_REQUIRE_BROWSERS") == "1":
+    if os.environ.get("BURIL_REQUIRE_BROWSERS") == "1":
         # The image sets the flag, so a broken browser fails CI and does not skip.
-        pytest.exit(f"{reason}. PYSCRAP_REQUIRE_BROWSERS=1 makes this an error.", returncode=1)
+        pytest.exit(f"{reason}. BURIL_REQUIRE_BROWSERS=1 makes this an error.", returncode=1)
     for item in browser_items:
         item.add_marker(pytest.mark.skip(reason=reason))
 
@@ -82,18 +82,18 @@ def fast_scrypt(request, monkeypatch):
 def isolated(monkeypatch, tmp_path):
     """Give each test clean settings and clean module state.
 
-    The settings ignore .env and the PYSCRAP_* variables of the shell.
-    PYSCRAP_CHROMIUM_PATH stays, because the browser tests use it.
+    The settings ignore .env and the BURIL_* variables of the shell.
+    BURIL_CHROMIUM_PATH stays, because the browser tests use it.
     """
     for name in list(os.environ):
-        if name.startswith("PYSCRAP_") and name != "PYSCRAP_CHROMIUM_PATH":
+        if name.startswith("BURIL_") and name != "BURIL_CHROMIUM_PATH":
             monkeypatch.delenv(name)
     monkeypatch.setitem(Settings.model_config, "env_file", None)
-    monkeypatch.setenv("PYSCRAP_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", "true")
+    monkeypatch.setenv("BURIL_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", "true")
     # The test clients send the Host "testserver", which is not an IP address.
-    monkeypatch.setenv("PYSCRAP_ALLOWED_HOSTS", "testserver")
-    monkeypatch.setenv("PYSCRAP_API_KEYS", json.dumps([TEST_KEY]))
+    monkeypatch.setenv("BURIL_ALLOWED_HOSTS", "testserver")
+    monkeypatch.setenv("BURIL_API_KEYS", json.dumps([TEST_KEY]))
     settings.cache_clear()
 
     fetch.reset_state()
@@ -131,7 +131,7 @@ def target():
 @pytest.fixture
 def live_server():
     """Run the app with uvicorn on a free port. Yields the base URL."""
-    from pyscrap.app import app
+    from buril.app import app
 
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))

@@ -7,11 +7,11 @@ from conftest import TEST_KEY
 from fastapi.testclient import TestClient
 from playwright.async_api import Error as PlaywrightError
 
-from pyscrap import fetch, static_files
-from pyscrap.app import create_app
-from pyscrap.config import Settings
-from pyscrap.params import parse_scrape_params
-from pyscrap.scrape import run_scrape
+from buril import fetch, static_files
+from buril.app import create_app
+from buril.config import Settings
+from buril.params import parse_scrape_params
+from buril.scrape import run_scrape
 
 
 async def test_run_scrape_reads_the_target(target):

@@ -9,12 +9,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from pyscrap import db
+from buril import db
 
 
 @pytest.fixture
 def conn(tmp_path):
-    path = tmp_path / "pyscrap.db"
+    path = tmp_path / "buril.db"
     db.migrate(path)
     conn = db.connect(path)
     yield conn
@@ -42,7 +42,7 @@ def test_auth_lookup_searches_the_hash_index(conn):
 
 async def test_usage_upsert_counts_each_utc_month(conn, frozen_clock, tmp_path):
     key_id = add_key(conn)
-    database = db.Database(tmp_path / "pyscrap.db")
+    database = db.Database(tmp_path / "buril.db")
     frozen_clock.at = datetime(2026, 12, 31, 23, 59, 59, tzinfo=UTC)
     await db.add_usage(database, key_id)
     await db.add_usage(database, key_id)

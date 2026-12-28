@@ -8,8 +8,8 @@ from curl_cffi import CurlOpt
 from fixtures.target import CHALLENGE
 from playwright.async_api import Error as PlaywrightError
 
-from pyscrap import cloudflare, fetch, guard
-from pyscrap.config import settings
+from buril import cloudflare, fetch, guard
+from buril.config import settings
 
 
 async def ends_at_the_deadline(waiter, limit: float = 1.0) -> None:
@@ -97,7 +97,7 @@ async def test_a_wait_for_a_stealth_slot_ends_at_the_deadline():
 
 
 async def test_a_slow_dns_answer_in_camoufox_ends_at_the_deadline(monkeypatch):
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", "false")
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", "false")
     settings.cache_clear()
 
     async def resolve(host: str) -> list[str]:

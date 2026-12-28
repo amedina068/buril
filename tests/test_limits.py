@@ -6,9 +6,9 @@ import time
 import httpx
 import pytest
 
-from pyscrap import app as app_module
-from pyscrap import db, keys
-from pyscrap.config import settings
+from buril import app as app_module
+from buril import db, keys
+from buril.config import settings
 
 INVALID = {"message": "Invalid api_key"}
 
@@ -114,7 +114,7 @@ def test_usage_counts_only_a_target_answer(
     app_client, conn, target, monkeypatch, path, params, status, added
 ):
     if path == "/private":
-        monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", "false")
+        monkeypatch.setenv("BURIL_ALLOW_PRIVATE", "false")
         settings.cache_clear()
     url = "http://127.0.0.1:1/" if path == "closed" else f"{target.url}{path}"
     response = scrape(app_client, keys.create(conn, "a")["key"], url, **params)
@@ -132,7 +132,7 @@ def test_a_failed_usage_write_keeps_the_target_answer(
     key = keys.create(conn, "a")["key"]
     assert scrape(app_client, key, f"{target.url}/html").status_code == 200
     # One redacted line with no traceback. The test client logs the request URL itself.
-    [record] = [r for r in caplog.records if r.name == "pyscrap" and r.levelname == "ERROR"]
+    [record] = [r for r in caplog.records if r.name == "buril" and r.levelname == "ERROR"]
     message = record.getMessage()
     assert message.startswith("usage write failed key_id=1: locked by http://")
     assert record.exc_info is None

@@ -26,8 +26,8 @@ PASSWORD_LENGTH = f"Use a password of {MIN_PASSWORD} to {MAX_PASSWORD} character
 BLANK_PASSWORD = "Use a password that has characters other than spaces."  # noqa: S105 - a message
 SURROGATE_PASSWORD = "Remove the invisible characters from the password."  # noqa: S105 - a message
 NEW_LINK = (
-    " Run pyscrap setup-url on the server."
-    " With Docker, the command is docker exec pyscrap pyscrap setup-url."
+    " Run buril setup-url on the server."
+    " With Docker, the command is docker exec buril buril setup-url."
 )
 INVALID_LINK = (
     "This setup link is not valid. A newer setup URL replaced it, the link was used,"

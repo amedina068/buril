@@ -9,8 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from pyscrap import cli, fetch
-from pyscrap.config import Settings, settings
+from buril import cli, fetch
+from buril.config import Settings, settings
 
 # --- The Chromium install check -------------------------------------------------------
 
@@ -79,7 +79,7 @@ def chromium(monkeypatch) -> FakeChromium:
 
 def use(monkeypatch, **values: object) -> None:
     for name, value in values.items():
-        monkeypatch.setenv(f"PYSCRAP_{name.upper()}", str(value))
+        monkeypatch.setenv(f"BURIL_{name.upper()}", str(value))
     settings.cache_clear()
 
 

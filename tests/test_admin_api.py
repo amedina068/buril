@@ -11,11 +11,11 @@ import pytest
 from fastapi.responses import Response
 from fixtures.forward_proxy import ForwardProxy
 
-from pyscrap import db, fetch, owner, proxies, requestlog
-from pyscrap.admin import log, playground
-from pyscrap.admin import proxies as proxies_api
-from pyscrap.config import settings
-from pyscrap.scrape import Outcome
+from buril import db, fetch, owner, proxies, requestlog
+from buril.admin import log, playground
+from buril.admin import proxies as proxies_api
+from buril.config import settings
+from buril.scrape import Outcome
 
 ORIGIN = {"origin": "http://testserver"}
 PASSWORD = "proxy-pw-S3CRET"
@@ -97,7 +97,7 @@ def check_url(monkeypatch):
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}"
-    monkeypatch.setenv("PYSCRAP_PROXY_CHECK_URL", url)
+    monkeypatch.setenv("BURIL_PROXY_CHECK_URL", url)
     settings.cache_clear()
     yield url
     server.shutdown()
@@ -143,11 +143,11 @@ def test_a_proxy_test_stores_ok_the_exit_ip_or_a_reason(
     url = f"http://proxyuser:{PASSWORD}@127.0.0.1:{port}"
     forward_proxy.wrong_password = "wrong password" in case
     if case.startswith("https"):  # curl sends CONNECT, and the proxy answers 407.
-        monkeypatch.setenv("PYSCRAP_PROXY_CHECK_URL", check_url.replace("http:", "https:"))
+        monkeypatch.setenv("BURIL_PROXY_CHECK_URL", check_url.replace("http:", "https:"))
         settings.cache_clear()
     if case == "slow":
         monkeypatch.setattr(proxies_api, "CHECK_TIMEOUT", 0.2)
-        monkeypatch.setenv("PYSCRAP_PROXY_CHECK_URL", f"{check_url}/slow")
+        monkeypatch.setenv("BURIL_PROXY_CHECK_URL", f"{check_url}/slow")
         settings.cache_clear()
     proxy_id = admin.post("/admin/api/proxies", json={"label": "a", "url": url}).json()["id"]
     tested = admin.post(f"/admin/api/proxies/{proxy_id}/test")
@@ -289,7 +289,7 @@ def test_the_playground_scrapes_with_its_label_and_no_usage(admin, target, monke
 
 
 def test_the_playground_keeps_the_ssrf_guard(admin, target, monkeypatch):
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", "false")
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", "false")
     settings.cache_clear()
     run = admin.post(
         "/admin/api/playground", json={"url": f"{target.url}/html", "render_js": False}

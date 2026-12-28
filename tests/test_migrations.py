@@ -4,7 +4,7 @@ from contextlib import closing
 import pytest
 from fixtures.race import race
 
-from pyscrap import db
+from buril import db
 
 
 @pytest.fixture
@@ -29,14 +29,14 @@ def user_version(path):
 
 
 def test_migrate_applies_new_files_once(tmp_path, folder):
-    path = tmp_path / "pyscrap.db"
+    path = tmp_path / "buril.db"
     assert db.migrate(path, folder) == 1
     assert db.migrate(path, folder) == 1
     assert "a" in tables(path)
 
 
 def test_failed_file_leaves_no_partial_table(tmp_path, folder):
-    path = tmp_path / "pyscrap.db"
+    path = tmp_path / "buril.db"
     (folder / "002_broken.sql").write_text("CREATE TABLE partial (x);\nSELECT * FROM missing;\n")
     with pytest.raises(sqlite3.OperationalError):
         db.migrate(path, folder)
@@ -45,14 +45,14 @@ def test_failed_file_leaves_no_partial_table(tmp_path, folder):
 
 
 def test_two_processes_migrate_at_once(tmp_path, folder):
-    path = tmp_path / "pyscrap.db"
-    code = f"from pyscrap import db\ndb.migrate(Path({str(path)!r}), Path({str(folder)!r}))"
+    path = tmp_path / "buril.db"
+    code = f"from buril import db\ndb.migrate(Path({str(path)!r}), Path({str(folder)!r}))"
     assert race(tmp_path, code) == [(0, "", ""), (0, "", "")]
     assert user_version(path) == 1
 
 
 def test_newer_schema_refuses_to_start(tmp_path, folder):
-    path = tmp_path / "pyscrap.db"
+    path = tmp_path / "buril.db"
     with closing(sqlite3.connect(path)) as conn:
         conn.execute("PRAGMA user_version = 99")
     with pytest.raises(db.SchemaTooNewError, match="version 99"):
@@ -72,7 +72,7 @@ SCHEMA = {
 
 
 def test_init_migration_creates_the_schema(tmp_path):
-    path = tmp_path / "pyscrap.db"
+    path = tmp_path / "buril.db"
     assert db.migrate(path) == 2
     with closing(sqlite3.connect(path)) as conn:
         for table, columns in SCHEMA.items():

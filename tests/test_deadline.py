@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from fixtures.target import CHALLENGE
 from fixtures.ws_sw.server import PAGE_HOST, PageServer
 
-from pyscrap import cloudflare, fetch
-from pyscrap.app import create_app
+from buril import cloudflare, fetch
+from buril.app import create_app
 
 
 @pytest.fixture

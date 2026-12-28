@@ -84,7 +84,7 @@ function useSeconds(started: number | undefined) {
   return started === undefined ? 0 : Math.max(0, Math.floor((now - started) / 10000) * 10)
 }
 
-/** The status line. An error status gives the reason from the pyscrap error body. */
+/** The status line. An error status gives the reason from the buril error body. */
 function statusText(run: Run | null | undefined, seconds: number) {
   if (!run) return 'Run a request to see the status, the headers and the body here.'
   if (run.error) return run.error.message
@@ -96,7 +96,7 @@ function statusText(run: Run | null | undefined, seconds: number) {
     const error = status >= 400 ? (JSON.parse(body) as { message?: unknown } | null) : null
     const message = error?.message
     if (typeof message === 'string') reason = `: ${message}`
-  } catch { /* The body is not a pyscrap error. */ }
+  } catch { /* The body is not a buril error. */ }
   // The badge has the number and the phrase, so the state is not only a color.
   return (
     <>

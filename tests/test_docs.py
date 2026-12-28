@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from conftest import TEST_KEY
 
-from pyscrap import owner
-from pyscrap.params import UNSUPPORTED, parse_scrape_params
+from buril import owner
+from buril.params import UNSUPPORTED, parse_scrape_params
 
 ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text()
@@ -17,7 +17,7 @@ POOL = {"premium_proxy", "country_code"}
 
 def code_params() -> set[str]:
     """Every query param that the scrape route reads."""
-    text = (ROOT / "src/pyscrap/params.py").read_text()
+    text = (ROOT / "src/buril/params.py").read_text()
     return set(re.findall(r'params(?:\.get\(|\[)"(\w+)"', text)) | {"api_key"}
 
 
@@ -77,7 +77,7 @@ def test_the_source_setup_builds_the_admin_app_before_serve(name):
         pytest.skip("the docs are not in this tree")
     text = path.read_text()
     build = text.find("cd web && npm ci && npm run build")
-    assert -1 < build < text.find("pyscrap serve"), name
+    assert -1 < build < text.find("buril serve"), name
 
 
 def test_the_nginx_block_passes_the_host_and_outlasts_the_scrape_timeout():
@@ -90,7 +90,7 @@ def test_the_nginx_block_passes_the_host_and_outlasts_the_scrape_timeout():
         "proxy_read_timeout 150s;",
     ]:
         assert line in block
-    assert int(re.search(r"PYSCRAP_TIMEOUT` \| `(\d+)`", README)[1]) < 150
+    assert int(re.search(r"BURIL_TIMEOUT` \| `(\d+)`", README)[1]) < 150
     assert "Caddy" in section
     assert "reverse_proxy 127.0.0.1:8080" in section
 
@@ -165,8 +165,8 @@ def test_the_docs_give_the_timeout_rule_of_the_code():
 
 
 def test_a_server_behind_a_named_proxy_sets_the_allowed_hosts():
-    assert "PYSCRAP_ALLOWED_HOSTS" in section(README, "Run on a server")
-    assert "PYSCRAP_ALLOWED_HOSTS" in section(README, "Upgrade")
+    assert "BURIL_ALLOWED_HOSTS" in section(README, "Run on a server")
+    assert "BURIL_ALLOWED_HOSTS" in section(README, "Upgrade")
 
 
 def test_the_docs_do_not_keep_the_old_forward_headers_redirect_limit():

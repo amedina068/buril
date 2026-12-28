@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-const NAVIGATE = 'pyscrap:navigate'
+const NAVIGATE = 'buril:navigate'
 const EVENTS = ['popstate', NAVIGATE]
 
 export function navigate(to: string, replace = false) {

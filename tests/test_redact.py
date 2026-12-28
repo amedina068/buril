@@ -1,6 +1,6 @@
 import pytest
 
-from pyscrap.redact import redact
+from buril.redact import redact
 
 
 @pytest.mark.parametrize(

@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from playwright.async_api import ConsoleMessage, Locator, Page, async_playwright
 
-from pyscrap import clock, db, owner, requestlog, static_files
-from pyscrap.config import settings
+from buril import clock, db, owner, requestlog, static_files
+from buril.config import settings
 
 pytestmark = pytest.mark.browser
 
@@ -58,7 +58,7 @@ def add_log_rows() -> None:
 def built() -> None:
     if not (static_files.STATIC_DIR / "index.html").is_file():
         message = "The admin app is not built. Run: cd web && npm ci && npm run build"
-        if os.environ.get("PYSCRAP_REQUIRE_BROWSERS") == "1":
+        if os.environ.get("BURIL_REQUIRE_BROWSERS") == "1":
             pytest.fail(message)
         pytest.skip(message)
 

@@ -18,13 +18,13 @@ pytestmark = pytest.mark.skipif(
 
 def test_dockerfile_runs_the_cli_as_a_user_and_never_allows_private_targets():
     text = (ROOT / "Dockerfile").read_text()
-    assert "PYSCRAP_ALLOW_PRIVATE" not in text
-    assert 'CMD ["pyscrap"]' in text
+    assert "BURIL_ALLOW_PRIVATE" not in text
+    assert 'CMD ["buril"]' in text
     assert 'ENTRYPOINT ["/usr/bin/tini", "--"]' in text
-    assert "USER pyscrap" in text
+    assert "USER buril" in text
     assert 'org.opencontainers.image.licenses="AGPL-3.0-only"' in text
-    assert "PYSCRAP_HOST=0.0.0.0" in text
-    assert "PYSCRAP_DATA_DIR=/data" in text
+    assert "BURIL_HOST=0.0.0.0" in text
+    assert "BURIL_DATA_DIR=/data" in text
     assert "HEALTHCHECK --start-period" in text
 
 
@@ -99,7 +99,7 @@ def test_check_version_fails_on_a_branch_with_a_tag_name(tmp_path):
 
 def test_the_compat_smoke_runs_every_browser_test_and_fails_on_a_missing_browser():
     smoke = (ROOT / "scripts" / "image-smoke.sh").read_text()
-    assert "-e PYSCRAP_REQUIRE_BROWSERS=1" in smoke
+    assert "-e BURIL_REQUIRE_BROWSERS=1" in smoke
     assert "pytest -q -p no:cacheprovider -m browser tests" in smoke
 
 

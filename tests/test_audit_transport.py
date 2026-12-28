@@ -9,8 +9,8 @@ import pytest
 from curl_cffi import CurlError
 from playwright.async_api import Error as PlaywrightError
 
-from pyscrap import egress, fetch, guard
-from pyscrap.config import settings
+from buril import egress, fetch, guard
+from buril.config import settings
 
 
 class EndlessServer:
@@ -100,7 +100,7 @@ async def ends_at_the_deadline(waiter, limit: float = 1.0) -> None:
 
 
 async def test_a_wait_for_the_host_turn_ends_at_the_deadline(monkeypatch):
-    monkeypatch.setenv("PYSCRAP_PER_HOST_INTERVAL", "5")
+    monkeypatch.setenv("BURIL_PER_HOST_INTERVAL", "5")
     settings.cache_clear()
     await fetch.wait_turn("example.com")  # The old call form still works.
     await ends_at_the_deadline(fetch.wait_turn("example.com", time.monotonic() + 0.2))
@@ -127,7 +127,7 @@ async def test_a_wait_for_a_browser_slot_ends_at_the_deadline():
 
 @pytest.mark.parametrize("transport", ["http", "chromium"])
 async def test_a_slow_dns_answer_ends_at_the_deadline(monkeypatch, transport):
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", "false")
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", "false")
     settings.cache_clear()
 
     async def resolve(host: str) -> list[str]:
@@ -145,7 +145,7 @@ async def test_a_slow_dns_answer_ends_at_the_deadline(monkeypatch, transport):
 
 
 async def test_the_host_turns_forget_the_hosts_whose_turn_is_over(monkeypatch):
-    monkeypatch.setenv("PYSCRAP_PER_HOST_INTERVAL", "0.05")
+    monkeypatch.setenv("BURIL_PER_HOST_INTERVAL", "0.05")
     settings.cache_clear()
     for host in ("a.example.com", "b.example.com"):
         await fetch.wait_turn(host)

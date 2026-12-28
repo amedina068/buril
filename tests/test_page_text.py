@@ -3,8 +3,8 @@
 import pytest
 from test_ignored_params import get
 
-from pyscrap.params import ParamError, parse_scrape_params
-from pyscrap.scrape import page_text
+from buril.params import ParamError, parse_scrape_params
+from buril.scrape import page_text
 
 
 def test_return_page_text_is_read_and_refused_with_extract_rules():

@@ -1,4 +1,4 @@
-"""Serve the admin web app that Vite builds into src/pyscrap/static/."""
+"""Serve the admin web app that Vite builds into src/buril/static/."""
 
 import logging
 from pathlib import Path, PurePosixPath
@@ -10,7 +10,7 @@ from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Receive, Scope, Send
 
-log = logging.getLogger("pyscrap")
+log = logging.getLogger("buril")
 STATIC_DIR = Path(__file__).parent / "static"
 API_PREFIXES = ("/api/", "/admin/api/")
 INDEX_HEADERS = {

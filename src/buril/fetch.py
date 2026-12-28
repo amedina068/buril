@@ -43,7 +43,7 @@ from .guard import (  # noqa: F401 (re-exports)
 from .guard import ForbiddenTarget as ForbiddenTarget  # noqa: PLC0414 - a re-export for mypy
 from .redact import redact
 
-log = logging.getLogger("pyscrap.fetch")
+log = logging.getLogger("buril.fetch")
 
 MAX_REDIRECTS = 10
 # A larger target body is a fetch error. Each redirect hop has this cap.
@@ -434,8 +434,8 @@ def is_text(content_type: str) -> bool:
 # --- Browser recycle ----------------------------------------------------------
 
 # A launch puts MARK=<id> in the browser environment and command line, to find its processes.
-MARK, CLOSE_SECONDS = "PYSCRAP_BROWSER", 10
-_MARKED = re.compile(rb"PYSCRAP_BROWSER=(\w+)")
+MARK, CLOSE_SECONDS = "BURIL_BROWSER", 10
+_MARKED = re.compile(rb"BURIL_BROWSER=(\w+)")
 Row = tuple[int, int, int]  # A process: pid, start time, RSS bytes.
 
 

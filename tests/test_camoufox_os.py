@@ -7,7 +7,7 @@ from typing import ClassVar
 import camoufox.async_api
 import pytest
 
-from pyscrap import cloudflare
+from buril import cloudflare
 
 ROOT = Path(__file__).resolve().parent.parent
 

@@ -12,12 +12,12 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from pyscrap import app as app_module
-from pyscrap import db, keys, owner
-from pyscrap.app import create_app
-from pyscrap.config import settings
-from pyscrap.extract import RuleError, extract
-from pyscrap.params import ParamError, parse_scrape_params
+from buril import app as app_module
+from buril import db, keys, owner
+from buril.app import create_app
+from buril.config import settings
+from buril.extract import RuleError, extract
+from buril.params import ParamError, parse_scrape_params
 
 URL = "https://example.com/"
 HTML = "<html><body><h1>Hi</h1></body></html>"
@@ -80,7 +80,7 @@ def test_the_route_never_answers_500_for_crafted_params(target, params, status):
 
 
 def old_hash(password: str) -> str:
-    """A hash with the scrypt params of pyscrap 0.1.0."""
+    """A hash with the scrypt params of buril 0.1.0."""
     salt = os.urandom(16)
     digest = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
     return f"scrypt$16384$8$1${base64.b64encode(salt).decode()}${base64.b64encode(digest).decode()}"

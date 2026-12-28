@@ -1,6 +1,6 @@
-# Contributing to pyscrap
+# Contributing to buril
 
-pyscrap is Python 3.13 with FastAPI, Playwright (Chromium), Camoufox and SQLite. The admin app in `web/` is Vite, React and TypeScript.
+buril is Python 3.13 with FastAPI, Playwright (Chromium), Camoufox and SQLite. The admin app in `web/` is Vite, React and TypeScript.
 
 ## Local setup
 
@@ -9,9 +9,9 @@ pyscrap is Python 3.13 with FastAPI, Playwright (Chromium), Camoufox and SQLite.
 3. Install Chromium: `uv run playwright install chromium`.
 4. Install Camoufox: `uv run camoufox fetch`.
 5. Build the admin app: `(cd web && npm ci && npm run build)`. Without the build, the setup URL returns 404.
-6. Start the API: `uv run pyscrap serve`. Open the setup URL from the last log line.
+6. Start the API: `uv run buril serve`. Open the setup URL from the last log line.
 7. To change the admin app, run `npm run dev` in `web/`. Vite sends the API calls to `http://127.0.0.1:8080`.
-8. If the API runs on another address, set `PYSCRAP_API`, for example `PYSCRAP_API=http://127.0.0.1:8790 npm run dev`.
+8. If the API runs on another address, set `BURIL_API`, for example `BURIL_API=http://127.0.0.1:8790 npm run dev`.
 
 The project pins `playwright==1.62.*` and `camoufox==0.5.9`. A new browser build can change the challenge handling and the proxy behavior. Dependabot does not propose minor or major updates of these two. Update them by hand, and run the browser tests and the compat suite.
 
@@ -22,7 +22,7 @@ The project pins `playwright==1.62.*` and `camoufox==0.5.9`. A new browser build
   - The advisory audit of the locked runtime packages: `uv audit --frozen --no-dev`. It skips an advisory only while no fix exists.
   - `ruff check` with the rule set in `pyproject.toml`, and `ruff format --check`. The rule set includes pycodestyle, Pyflakes, isort, pyupgrade, bugbear, pydocstyle, flake8-bandit (S), Pylint (PL), Ruff (RUF) and the other families in `select`.
   - mypy in strict mode with the pydantic plugin on `src/`.
-  - pytest without browsers, in Python dev mode (`PYTHONDEVMODE=1`) and in parallel with `-n auto`. The run fails when the branch coverage of `src/pyscrap` is less than the floor in the script.
+  - pytest without browsers, in Python dev mode (`PYTHONDEVMODE=1`) and in parallel with `-n auto`. The run fails when the branch coverage of `src/buril` is less than the floor in the script.
   - The web checks and `npm audit --omit=dev`.
   - shellcheck, actionlint and the offline workflow audit of zizmor.
 - CI also runs the tests without browsers on Python 3.14.
@@ -45,7 +45,7 @@ A new browser build can change the challenge pass rate. The challenge canary mea
 2. After the update, run the canary again. If the pass rate drops, do not merge the update.
 3. To check an image, start it with an API key. Then run `CANARY_API_KEY=<key> python3 scripts/canary.py --base http://127.0.0.1:8080 --out canary.json`.
 
-The script starts pyscrap on a free 127.0.0.1 port with a new data dir. It prints one line with the pass rate and writes the result of each page to the JSON file. The page list is `scripts/canary-pages.toml`. Add only pages that exist for bot-check tests and that allow automated visits. The two control pages have no challenge. If a control page fails, the site can be down. The `canary` workflow checks the image each Monday and on demand.
+The script starts buril on a free 127.0.0.1 port with a new data dir. It prints one line with the pass rate and writes the result of each page to the JSON file. The page list is `scripts/canary-pages.toml`. Add only pages that exist for bot-check tests and that allow automated visits. The two control pages have no challenge. If a control page fails, the site can be down. The `canary` workflow checks the image each Monday and on demand.
 
 The `image-scan` workflow builds the image each Monday and scans it with Grype. It fails on a HIGH or CRITICAL finding that has a fix. If it fails, update the package or the base image, and release a new version.
 

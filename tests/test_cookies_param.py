@@ -7,9 +7,9 @@ import pytest
 from fixtures.target import TargetServer
 from test_ignored_params import get
 
-from pyscrap import cloudflare, guard
-from pyscrap.config import settings
-from pyscrap.params import MAX_COOKIES, ParamError, parse_scrape_params
+from buril import cloudflare, guard
+from buril.config import settings
+from buril.params import MAX_COOKIES, ParamError, parse_scrape_params
 
 URL = "https://example.com/"
 
@@ -90,7 +90,7 @@ def test_a_browser_redirect_to_another_origin_gets_no_cookie(target, other, brow
 @pytest.fixture
 def named(monkeypatch):
     """Give each server a host name. The guard is on, so that Chromium loads the script."""
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", "false")
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", "false")
     settings.cache_clear()
 
     async def resolve(host: str) -> list[str]:

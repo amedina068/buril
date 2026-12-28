@@ -7,9 +7,9 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from pyscrap import owner
-from pyscrap.admin.setup import OWNER_EXISTS
-from pyscrap.config import settings
+from buril import owner
+from buril.admin.setup import OWNER_EXISTS
+from buril.config import settings
 
 PASSWORD = "twelve chars"
 
@@ -31,7 +31,7 @@ def test_status_needs_setup_until_the_owner_exists(app_client):
 
 
 def test_a_token_from_setup_url_in_a_second_process_works_at_once(app_client, tmp_path):
-    main = "import sys; from pyscrap.cli import main; sys.exit(main())"
+    main = "import sys; from buril.cli import main; sys.exit(main())"
     argv = [sys.executable, "-c", main, "setup-url", "--json"]
     done = subprocess.run(argv, cwd=tmp_path, capture_output=True, text=True, check=True)
     url = json.loads(done.stdout)["data"]["setup_url"]
@@ -129,8 +129,8 @@ def test_the_status_checks_the_token_before_the_form(app_client, frozen_clock):
 
 def test_the_link_messages_name_the_command_for_a_new_link():
     for message in (owner.INVALID_LINK, owner.MISSING_LINK):
-        assert "Run pyscrap setup-url on the server." in message
-        assert "docker exec pyscrap pyscrap setup-url" in message
+        assert "Run buril setup-url on the server." in message
+        assert "docker exec buril buril setup-url" in message
         assert "Restart the container" not in message
     assert owner.INVALID_LINK.startswith("This setup link is not valid.")
 

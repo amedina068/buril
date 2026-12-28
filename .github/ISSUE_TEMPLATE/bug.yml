@@ -1,18 +1,18 @@
 name: Bug report
-description: pyscrap does not do what the docs say.
+description: buril does not do what the docs say.
 labels: [bug]
 body:
   - type: input
     id: version
     attributes:
       label: Version and install method
-      description: The output of pyscrap status --json, and the image or a source install.
+      description: The output of buril status --json, and the image or a source install.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: Steps
-      description: The request without the key, the response, the result that you expected, and the output of pyscrap doctor --json.
+      description: The request without the key, the response, the result that you expected, and the output of buril doctor --json.
     validations:
       required: true

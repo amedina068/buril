@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Install pyscrap with Docker: run the image on 127.0.0.1:8080 and print the setup URL.
+# Install buril with Docker: run the image on 127.0.0.1:8080 and print the setup URL.
 # Usage: install.sh [--non-interactive] [--dry-run]
-# PYSCRAP_VERSION pins a release, for example PYSCRAP_VERSION=0.1.0. The default is latest.
+# BURIL_VERSION pins a release, for example BURIL_VERSION=0.1.0. The default is latest.
 set -euo pipefail
 
-NAME=pyscrap
-IMAGE="ghcr.io/amedina068/pyscrap:${PYSCRAP_VERSION:-latest}"
+NAME=buril
+IMAGE="ghcr.io/amedina068/buril:${BURIL_VERSION:-latest}"
 HEALTH_TIMEOUT=90
 INTERACTIVE=1
 DRY_RUN=0
@@ -102,8 +102,8 @@ wait_for_health() {
   local waited=0
   until stopped_early && docker exec "$NAME" python -c \
     "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)" \
-    >/dev/null 2>&1 && grep -q "pyscrap is ready" <<<"$(start_logs)"; do
-    ((waited < HEALTH_TIMEOUT)) || fail "pyscrap did not start in ${HEALTH_TIMEOUT}s." \
+    >/dev/null 2>&1 && grep -q "buril is ready" <<<"$(start_logs)"; do
+    ((waited < HEALTH_TIMEOUT)) || fail "buril did not start in ${HEALTH_TIMEOUT}s." \
       "Read the log: docker logs $NAME"
     sleep 2
     waited=$((waited + 2))
@@ -117,7 +117,7 @@ print_url() {
   if [[ -n "$line" ]]; then
     echo "$line"
   else
-    echo "pyscrap runs. An owner exists, so open http://localhost:8080 and log in."
+    echo "buril runs. An owner exists, so open http://localhost:8080 and log in."
   fi
 }
 

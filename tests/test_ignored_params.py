@@ -4,8 +4,8 @@ import pytest
 from conftest import TEST_KEY
 from fastapi.testclient import TestClient
 
-from pyscrap.app import create_app
-from pyscrap.params import ParamError, parse_scrape_params
+from buril.app import create_app
+from buril.params import ParamError, parse_scrape_params
 
 URL = "https://example.com/"
 
@@ -25,7 +25,7 @@ def test_return_page_source_is_refused_only_with_render_js():
     assert parse_scrape_params({"url": URL, "return_page_source": "false"}).ignored == ()
 
 
-def test_the_ignored_params_are_the_params_that_pyscrap_does_not_read():
+def test_the_ignored_params_are_the_params_that_buril_does_not_read():
     params = {"url": URL, "device": "mobile", "render_js": "false", "screenshot": "false"}
     params |= {"made_up": "1", "api_key": "k"}
     assert parse_scrape_params(params).ignored == ("device", "made_up")

@@ -18,7 +18,7 @@ from .config import settings
 from .db import Database
 from .redact import redact
 
-log = logging.getLogger("pyscrap")
+log = logging.getLogger("buril")
 
 QUEUE_SIZE = 10_000
 BATCH_SIZE = 100

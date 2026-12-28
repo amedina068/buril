@@ -19,11 +19,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build --platform linux/amd64 -t pyscrap:scan .
+      - run: docker build --platform linux/amd64 -t buril:scan .
       # Only a HIGH or CRITICAL finding that has a fix fails the job.
       - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
-          image: pyscrap:scan
+          image: buril:scan
           fail-build: true
           severity-cutoff: high
           only-fixed: true

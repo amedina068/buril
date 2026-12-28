@@ -31,7 +31,7 @@ from .redact import redact
 from .scrape import SANDBOX, Outcome, error_response, run_scrape
 
 router = APIRouter()
-log = logging.getLogger("pyscrap")
+log = logging.getLogger("buril")
 ADMIN_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 ADMIN_BODY_LIMIT = 64 * 1024
 PLAYGROUND_BODY_LIMIT = 4 * 1024 * 1024
@@ -103,9 +103,7 @@ def limit_admin_body(app: ASGIApp) -> ASGIApp:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the app. With no settings, each request reads the settings of the environment."""
-    app = FastAPI(
-        title="pyscrap", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
-    )
+    app = FastAPI(title="buril", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     # The requests in flight for each database key. One process serves the API.
     app.state.in_flight = Counter()
@@ -286,5 +284,5 @@ def _reason(exc: Exception) -> str:
     return redact((str(exc) or type(exc).__name__).splitlines()[0])
 
 
-# uvicorn serves this app: `pyscrap.app:app`.
+# uvicorn serves this app: `buril.app:app`.
 app = create_app()

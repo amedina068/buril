@@ -5,7 +5,7 @@ import time
 import camoufox.async_api
 import pytest
 
-from pyscrap import cloudflare
+from buril import cloudflare
 
 
 class FakeBrowser:

@@ -7,9 +7,9 @@ import httpx
 import pytest
 from conftest import TEST_KEY
 
-from pyscrap import fetch, scrape
-from pyscrap.config import settings
-from pyscrap.params import parse_scrape_params
+from buril import fetch, scrape
+from buril.config import settings
+from buril.params import parse_scrape_params
 
 RULES = '{"title": "h1"}'
 
@@ -87,7 +87,7 @@ async def test_a_slow_extract_is_an_answered_timeout(target, slow_extract):
 
 
 async def test_a_wait_for_the_host_turn_ends_at_the_request_deadline(monkeypatch, target):
-    monkeypatch.setenv("PYSCRAP_PER_HOST_INTERVAL", "5")
+    monkeypatch.setenv("BURIL_PER_HOST_INTERVAL", "5")
     settings.cache_clear()
     params = parse_scrape_params(
         {"url": f"{target.url}/html", "render_js": "false", "timeout": "1000"}

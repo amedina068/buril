@@ -4,11 +4,11 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from pyscrap import cloudflare, db, fetch, keys, requestlog, scrape
-from pyscrap.app import create_app
-from pyscrap.config import settings
-from pyscrap.params import parse_scrape_params
-from pyscrap.scrape import run_scrape
+from buril import cloudflare, db, fetch, keys, requestlog, scrape
+from buril.app import create_app
+from buril.config import settings
+from buril.params import parse_scrape_params
+from buril.scrape import run_scrape
 
 
 def row(**changes) -> dict:
@@ -94,7 +94,7 @@ def test_the_lifespan_drains_the_queue_before_the_database_closes():
     with TestClient(create_app()) as client:
         for _ in range(50):
             client.portal.call(requestlog.put, row())
-    conn = db.connect(settings().data_dir / "pyscrap.db")
+    conn = db.connect(settings().db_path)
     assert conn.execute("SELECT COUNT(*) FROM request_log").fetchone()[0] == 50
     conn.close()
 
@@ -113,7 +113,7 @@ def test_rows_follow_the_outcome_table(app_client, database, target, monkeypatch
     get(key["key"], f"{target.url}/html")
     get("test-key", "http://127.0.0.1:1/")
     get("test-key", f"{target.url}/slow?s=2", timeout="1000")
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", "false")
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", "false")
     settings.cache_clear()
     get("test-key", f"{target.url}/html")  # 400 inside run_scrape
 
@@ -226,7 +226,7 @@ async def test_a_purge_or_insert_failure_logs_one_redacted_line(database, monkey
     requestlog.put(row())
     await requestlog.drain()
     await requestlog.stop()
-    messages = [r.getMessage() for r in caplog.records if r.name == "pyscrap"]
+    messages = [r.getMessage() for r in caplog.records if r.name == "buril"]
     assert "the request log purge failed: cannot open https://***@example.com/" in messages
     assert "the request log lost one row: no row for https://***@example.com/" in messages
     assert all(r.exc_info is None for r in caplog.records)

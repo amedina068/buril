@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the pyscrap image and check that it works. CI and the merge gate run this script.
+# Build the buril image and check that it works. CI and the merge gate run this script.
 # Usage: scripts/image-smoke.sh [compat]
 #   No argument: build the app image, run it, and check it.
 #   compat: build the test target. Run the compat suite and every browser test in it.
@@ -7,11 +7,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-IMAGE=${SMOKE_IMAGE:-pyscrap:smoke}
-NAME=pyscrap-smoke-$$
+IMAGE=${SMOKE_IMAGE:-buril:smoke}
+NAME=buril-smoke-$$
 KEY=smoke-key
 FIXTURE_PORT=9000
-MARKER=pyscrap-smoke-fixture
+MARKER=buril-smoke-fixture
 BASE=
 
 log() { echo "image-smoke: $*" >&2; }
@@ -25,10 +25,10 @@ fail() {
 cleanup() { docker rm -f -v "$NAME" >/dev/null 2>&1 || true; }
 
 compat() {
-  docker build --platform linux/amd64 --target test -t pyscrap:smoke-test .
-  docker run --rm --shm-size=1g pyscrap:smoke-test pytest -q -p no:cacheprovider tests/compat
+  docker build --platform linux/amd64 --target test -t buril:smoke-test .
+  docker run --rm --shm-size=1g buril:smoke-test pytest -q -p no:cacheprovider tests/compat
   # The browser tests run in the image. A missing browser fails, not skips.
-  docker run --rm --shm-size=1g -e PYSCRAP_REQUIRE_BROWSERS=1 pyscrap:smoke-test \
+  docker run --rm --shm-size=1g -e BURIL_REQUIRE_BROWSERS=1 buril:smoke-test \
     pytest -q -p no:cacheprovider -m browser tests
 }
 
@@ -38,15 +38,15 @@ start() {
   [[ -n "${SMOKE_IMAGE:-}" ]] || docker build --platform linux/amd64 -t "$IMAGE" .
   # Only this test container allows private targets, so that it can fetch the fixture page.
   docker run -d --name "$NAME" -p 127.0.0.1::8080 --shm-size=1g --cap-drop ALL \
-    --security-opt no-new-privileges -e PYSCRAP_ALLOW_PRIVATE=true \
-    -e "PYSCRAP_API_KEYS=[\"$KEY\"]" "$IMAGE" >/dev/null
+    --security-opt no-new-privileges -e BURIL_ALLOW_PRIVATE=true \
+    -e "BURIL_API_KEYS=[\"$KEY\"]" "$IMAGE" >/dev/null
   BASE="http://$(docker port "$NAME" 8080/tcp | head -n 1)"
 }
 
 wait_ready() {
   local started=$SECONDS
   until curl -fsS -o /dev/null "$BASE/health" 2>/dev/null \
-    && grep -q "pyscrap is ready" <<<"$(docker logs "$NAME" 2>&1)"; do
+    && grep -q "buril is ready" <<<"$(docker logs "$NAME" 2>&1)"; do
     ((SECONDS - started < 60)) || fail "/health did not answer in 60 s."
     sleep 1
   done
@@ -88,7 +88,7 @@ check_scrape() {
 check_doctor() {
   local out
   # Each CLI process launches both browsers, and Camoufox also probes the GPU. Allow 120 s.
-  out=$(timeout 120 docker exec "$NAME" pyscrap doctor --json || true)
+  out=$(timeout 120 docker exec "$NAME" buril doctor --json || true)
   [[ "$out" == '{"ok": true,'* ]] || fail "doctor --json failed: $out"
 }
 

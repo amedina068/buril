@@ -10,9 +10,9 @@ from curl_cffi import CurlOpt
 from fastapi.testclient import TestClient
 from fixtures.ws_sw.server import LISTENER_HOST, PAGE_HOST, PageServer
 
-from pyscrap import cloudflare, egress, fetch, guard
-from pyscrap.app import create_app
-from pyscrap.config import settings
+from buril import cloudflare, egress, fetch, guard
+from buril.app import create_app
+from buril.config import settings
 
 PUBLIC_IP = "93.184.216.34"
 
@@ -20,7 +20,7 @@ PUBLIC_IP = "93.184.216.34"
 @pytest.fixture
 def dns(monkeypatch) -> dict[str, list[str]]:
     """Turn the guard on and answer DNS from a dict. A test changes the dict to rebind a host."""
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", "false")
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", "false")
     settings.cache_clear()
     answers: dict[str, list[str]] = {}
 
@@ -219,7 +219,7 @@ def test_a_host_that_the_proxy_refuses_is_a_fetch_error(dns, browser):
 async def test_the_guard_refuses_a_url_that_parsers_read_differently(
     monkeypatch, allow_private, url
 ):
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", allow_private)
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", allow_private)
     settings.cache_clear()
     with pytest.raises(fetch.ForbiddenTarget):
         await guard.assert_public(url)
