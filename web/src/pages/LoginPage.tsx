@@ -12,6 +12,9 @@ import { Wordmark } from '../components/Wordmark'
 import { useOnce } from '../useOnce'
 import { focusHeading, navigate, safeNext } from '../useRoute'
 
+/** The README section with the reset steps. The browser can have no internet, so the hint also names the command. */
+const RESET_STEPS = 'https://github.com/amedina068/buril#cli'
+
 /** The page after the login. A next path of the login page itself goes to /keys. */
 export function loginNext(): string {
   const next = safeNext(new URLSearchParams(location.search).get('next'))
@@ -61,7 +64,9 @@ export function LoginPage() {
         <Button type="submit" disabled={enter.isPending} className="h-10 w-full">Log in</Button>
       </form>
       <p className="mt-8 text-sm text-muted-foreground">
-        Forgot the password? Run <code className="font-mono text-foreground">{PRODUCT_NAME} owner:reset</code> on the server.
+        Forgot the password? The person who runs the server can reset it with{' '}
+        <code className="font-mono text-foreground">{PRODUCT_NAME} owner:reset</code>.{' '}
+        <a href={RESET_STEPS} rel="noreferrer" className="underline underline-offset-2">Read the steps</a>.
       </p>
     </AuthLayout>
   )

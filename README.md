@@ -53,7 +53,7 @@ A client of the ScrapingBee HTML API changes only the base URL and the key. The 
 
 ## Supported params
 
-| Param | v0.1 |
+| Param | v0.2 |
 |---|---|
 | `api_key`, `url`, `render_js`, `wait`, `wait_for`, `extract_rules`, `forward_headers`, `block_resources`, `timeout`, `return_page_source`, `cookies`, `return_page_text` | Supported |
 | `premium_proxy`, `country_code` | Select from the proxy pool. No effect when the pool is empty. |
@@ -89,6 +89,8 @@ Each error of buril has the JSON body `{"message": "<text>"}` and the header `Sp
 | 500 | `The target did not answer in <n> s`, `The target could not be read: <reason>`, `The Cloudflare challenge did not finish`, or `Cannot decrypt this proxy. Add it again.` |
 
 If the request went through a proxy from the pool, a timeout or a read error names the proxy, for example `The target did not answer in 5 s through the proxy <label>`.
+
+A request line of more than 64 KB gets 400 with a plain-text body from the HTTP server, not JSON. Send a shorter URL.
 
 ## Admin pages
 

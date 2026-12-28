@@ -2,6 +2,7 @@
 
 import os
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -174,3 +175,26 @@ def test_the_docs_do_not_keep_the_old_forward_headers_redirect_limit():
     assert "Chromium also sends the headers" not in README
     assert "after a redirect" not in security
     assert "a redirect hop gets no forwarded header" in README
+
+
+def test_the_params_table_header_names_the_current_version():
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    major_minor = ".".join(version.split(".")[:2])
+    assert f"| Param | v{major_minor} |" in section(README, "Supported params")
+
+
+def test_the_status_codes_give_the_request_line_limit_of_the_http_server():
+    codes = section(README, "Status codes")
+    assert "A request line of more than 64 KB gets 400 with a plain-text body" in codes
+    assert "Send a shorter URL." in codes
+
+
+def test_the_login_page_links_to_a_readme_section_that_exists():
+    page = (ROOT / "web/src/pages/LoginPage.tsx").read_text()
+    anchor = re.search(r"github\.com/amedina068/buril#([\w-]+)", page)[1]
+    slugs = {
+        re.sub(r"[^\w -]", "", line.lstrip("#").strip().lower()).replace(" ", "-")
+        for line in README.splitlines()
+        if line.startswith("#")
+    }
+    assert anchor in slugs
