@@ -1,5 +1,7 @@
 # buril
 
+Your own scraping API, cut to the line.
+
 [![ci](https://github.com/amedina068/buril/actions/workflows/ci.yml/badge.svg)](https://github.com/amedina068/buril/actions/workflows/ci.yml)
 
 A self-hosted scraper API that accepts the ScrapingBee HTML API contract, with an admin for keys, quotas and proxies. It has best-effort browser challenge handling: if a site shows the Cloudflare "Just a moment..." page, buril tries to pass it in a browser.
@@ -24,7 +26,7 @@ buril is not affiliated with ScrapingBee. buril is compatible with the ScrapingB
 ### With Docker Compose or the install script
 
 - `install.sh` runs the image with the same options and prints the setup URL. Run `./install.sh --dry-run` to see the commands.
-- `docker compose -f docker-compose.image.yml up -d` runs the published image. Set `BURIL_VERSION=0.1.0` to pin a release.
+- `docker compose -f docker-compose.image.yml up -d` runs the published image. Set `BURIL_VERSION=0.2.0` to pin a release.
 - `docker compose up -d` builds the image from this checkout and runs it.
 
 All three bind to `127.0.0.1:8080` and set the same limits as the quick start.
@@ -184,6 +186,8 @@ Do not set `FORWARDED_ALLOW_IPS=*`. With `*`, any client can send a false `X-For
 | `FORWARDED_ALLOW_IPS` | empty (trust no proxy) | The reverse proxies that buril trusts |
 | `BURIL_ALLOWED_HOSTS` | empty (only IP addresses and `localhost`) | The host names that the admin app accepts, comma-separated. The case and the port have no effect. If you open buril with a host name (a reverse proxy with a domain, or a tailnet name), add the name here. Without it, login, setup and each admin change return 421. This rule blocks DNS-rebinding pages. |
 
+Version 0.2 also reads the old `PYSCRAP_*` names, with a warning. A `BURIL_*` name wins. Read "Upgrade from pyscrap" in [INSTALL.md](INSTALL.md).
+
 `BURIL_ALLOW_PRIVATE` is for the tests only. It turns off the guard against private targets. Never set it on an instance.
 
 ## CLI
@@ -201,9 +205,11 @@ If you forget the password, run `docker exec buril buril owner:reset`. It remove
 
 ## Upgrade
 
+To upgrade from pyscrap 0.1, read "Upgrade from pyscrap" in [INSTALL.md](INSTALL.md). The product name changed, and the env variables start with `BURIL_` now.
+
 Back up the volume first. Add the same `-e` options that you used before. If you open buril with a host name, add `-e BURIL_ALLOWED_HOSTS=<that name>`. Without it, version 0.1.0 refuses login and setup with 421. buril migrates the database when it starts, and an older version refuses a newer database.
 
-Each release has an image tag with its version, for example `ghcr.io/amedina068/buril:0.1.0`. To pin a release, use that tag in place of the image name below.
+Each release has an image tag with its version, for example `ghcr.io/amedina068/buril:0.2.0`. To pin a release, use that tag in place of the image name below.
 
 ```sh
 docker pull ghcr.io/amedina068/buril

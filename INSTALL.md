@@ -33,3 +33,45 @@ Do these steps in order. Each buril command takes `--json` and prints one object
 10. Report the setup URL (or "an owner exists"), the key name, the test result and the doctor result to the human.
 
 For access from other hosts, point the human to "Run on a server" in [README.md](README.md). If the human lost the password, run `docker exec buril buril owner:reset --json` only after the human agrees.
+
+## Upgrade from pyscrap
+
+Version 0.2 changes the product name from pyscrap to buril. An install of version 0.1 keeps its volume, keys, owner, proxies and request log.
+
+These names change:
+
+- The image is `ghcr.io/amedina068/buril`. The tags of version 0.1 stay at `ghcr.io/amedina068/pyscrap`.
+- The command is `buril`, and the container in the docs and in `install.sh` is `buril`.
+- The env variables start with `BURIL_`, for example `BURIL_API_KEYS`.
+- The compose service is `buril`.
+- The admin session cookie has a new name, so the owner must log in again one time.
+- The log lines show the logger name `buril`, and the ready line is `✓ buril is ready`.
+
+These names stay the same:
+
+- The volume `pyscrap`. A new volume name gives an empty `/data`, so the commands keep the old name.
+- The database file `/data/pyscrap.db`. A new install uses `/data/buril.db`.
+- The secret key in `/data/.secrets`, the API keys with the `psk_` prefix, the owner password and the proxies.
+- The API, the `Spb-*` headers, the CLI subcommands and their JSON output.
+- `FORWARDED_ALLOW_IPS`, because it has no prefix.
+
+Version 0.2 also reads each old `PYSCRAP_*` variable, in the environment and in `.env`. It reads the old name only when the `BURIL_*` name is not set. For each old name, the log shows one warning line with the old and the new name. If both names are set, the `BURIL_*` value wins. Version 0.3 will not read the old names.
+
+The image sets `BURIL_HOST`, `BURIL_PORT` and `BURIL_DATA_DIR`. Thus in the image, `PYSCRAP_HOST`, `PYSCRAP_PORT` and `PYSCRAP_DATA_DIR` have no effect. If you set one of them, rename it.
+
+To upgrade a container that you started with `docker run`:
+
+1. Back up the volume. Read "Backup" in [README.md](README.md).
+2. Remove the old container: `docker stop -t 30 pyscrap && docker rm pyscrap`.
+3. In each `-e` option, change the prefix `PYSCRAP_` to `BURIL_`.
+4. Run the command of step 3 in "Steps" with your `-e` options. It uses the same volume `pyscrap`.
+5. Run `docker logs buril`. If a line names a `PYSCRAP_` variable, rename that variable.
+6. Tell the human to log in again at `http://localhost:<host port>/login`.
+
+If the container `pyscrap` exists, `install.sh` stops. It prints the command that removes the container. The volume keeps the data.
+
+To upgrade a compose install, get the new compose file. Then run `docker compose up -d --remove-orphans`, with `-f docker-compose.image.yml` for the published image. The service name is `buril` now. Without `--remove-orphans`, the old `pyscrap` container keeps port 8080, and the new container does not start.
+
+To upgrade a source install, run `uv sync`. Then start the server with `uv run buril serve`. Rename the `PYSCRAP_` names in `.env` to `BURIL_`.
+
+To roll back to version 0.1, restore the backup of the volume. Then run `ghcr.io/amedina068/pyscrap:0.1.1` with the `PYSCRAP_` names and the container name `pyscrap`.
