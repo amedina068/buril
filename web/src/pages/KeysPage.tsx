@@ -22,29 +22,34 @@ import { useOnce } from '../useOnce'
 type Form = { name: string; monthly_quota: string; max_concurrency: string }
 
 const ACTIONS = 'mt-6 flex flex-wrap justify-end gap-2'
+// A badge and its text: one row with an 8 px gap, on one baseline. The text wraps as one piece.
+const STATE = 'flex flex-wrap items-baseline gap-x-2 gap-y-1'
 const POSITIVE = 'Use a whole number above 0, or leave it empty.'
 const HINTS: Partial<Record<keyof Form, string>> = {
   monthly_quota: 'The number of API calls in one UTC month. Leave it empty for no limit.',
   max_concurrency: 'The number of requests that can run at the same time. Leave it empty for no limit.',
 }
 
+// A date and time does not break.
+const time = (iso: string) => <span className="whitespace-nowrap"><Time iso={iso} /></span>
+
 /** The usage of a key starts again at 0 on the first day of the next UTC month. */
 function state(key: Key) {
-  if (key.revoked_at) return <><Badge>Revoked</Badge> <Time iso={key.revoked_at} /></>
+  if (key.revoked_at) return <span className={STATE}><Badge>Revoked</Badge> {time(key.revoked_at)}</span>
   if (key.monthly_quota === null || key.used < key.monthly_quota) return <Badge variant="jade">Active</Badge>
   const now = new Date()
   const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
   return (
-    <>
+    <span className={STATE}>
       <Badge variant="amber">Quota reached</Badge>{' '}
       <span className="text-muted-foreground">Resets on {reset.toISOString().slice(0, 10)} (UTC).</span>
-    </>
+    </span>
   )
 }
 
 // The values of a key: in the table from 640 px, in a card on a phone.
 const VALUES: [string, (key: Key) => ReactNode][] = [
-  ['Prefix', (key) => <code className="font-mono">{key.prefix}…</code>],
+  ['Prefix', (key) => <code className="font-mono whitespace-nowrap">{key.prefix}…</code>],
   ['Used this month', (key) => (
     <>
       {key.used.toLocaleString()}
@@ -52,7 +57,7 @@ const VALUES: [string, (key: Key) => ReactNode][] = [
     </>
   )],
   ['Concurrency', (key) => key.max_concurrency ?? 'No limit'],
-  ['Last used', (key) => (key.last_used_at ? <Time iso={key.last_used_at} /> : 'Never')],
+  ['Last used', (key) => (key.last_used_at ? time(key.last_used_at) : 'Never')],
   ['State', state],
 ]
 
@@ -82,7 +87,7 @@ export function KeysPage() {
         {create}
       </div>
       {/* A Try again also shows the skeleton until the answer, because the query is pending again. */}
-      <StatusLine tone={result ? 'ok' : undefined}>{result || (list.isPending && 'Loading the keys…')}</StatusLine>
+      <StatusLine tone={result ? 'ok' : undefined} className="wrap-anywhere">{result || (list.isPending && 'Loading the keys…')}</StatusLine>
       {list.isPending && <ListSkeleton />}
       <ListError what="keys" query={list} />
       {list.data?.length === 0 && (
@@ -106,7 +111,7 @@ export function KeysPage() {
                 <tbody>
                   {list.data.map((key) => (
                     <tr key={key.id} className={key.revoked_at ? 'text-muted-foreground' : undefined}>
-                      <TableHead scope="row">{key.name}</TableHead>
+                      <TableHead scope="row" className="wrap-anywhere">{key.name}</TableHead>
                       {VALUES.map(([label, value]) => <TableCell key={label}>{value(key)}</TableCell>)}
                       <TableCell className="text-end">{revoke(key)}</TableCell>
                     </tr>
@@ -117,14 +122,14 @@ export function KeysPage() {
           </div>
           <ul aria-label="Keys" className="grid gap-3 sm:hidden">
             {list.data.map((key) => (
-              <li key={key.id}>
+              <li key={key.id} className="min-w-0">
                 <Card className={cn('grid gap-3', key.revoked_at && 'text-muted-foreground')}>
-                  <h2 className="text-base font-semibold">{key.name}</h2>
+                  <h2 className="text-base font-semibold wrap-anywhere">{key.name}</h2>
                   <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                     {VALUES.map(([label, value]) => (
                       <Fragment key={label}>
                         <dt className="text-muted-foreground">{label}</dt>
-                        <dd>{value(key)}</dd>
+                        <dd className="min-w-0">{value(key)}</dd>
                       </Fragment>
                     ))}
                   </dl>
@@ -262,7 +267,7 @@ function RevokeKey({ apiKey, onClose }: { apiKey: Key; onClose: Close }) {
   })
   return (
     <Dialog alert title="Revoke key" onClose={() => onClose()} initialFocus={cancel}>
-      <p>Revoke {apiKey.name}? Clients that use this key get 401 at once. You cannot undo this.</p>
+      <p className="wrap-anywhere">Revoke {apiKey.name}? Clients that use this key get 401 at once. You cannot undo this.</p>
       {revoke.error && <FieldError className="mt-4">{revoke.error.message}</FieldError>}
       <div className={ACTIONS}>
         <Button variant="outline" ref={cancel} onClick={() => onClose()}>Cancel</Button>

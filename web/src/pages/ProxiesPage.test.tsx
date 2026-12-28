@@ -158,3 +158,23 @@ test('on a phone each proxy is a card: the label is a heading, the values are a 
   expect(within(card).getAllByRole('button').map((button) => button.getAttribute('aria-label')))
     .toEqual(['Test', 'Edit', 'Delete'].map((verb) => `${verb} ${row.label}`))
 })
+
+test('a long label wraps, and the proxy URL breaks only after /, : or @, so the port stays whole', async () => {
+  const label = 'P'.repeat(100)
+  answers([200, [{ ...row, label, display: 'http://demo:***@203.0.113.10:8080' }]])
+  renderPage()
+  const heading = await screen.findByRole('heading', { name: label, level: 2 })
+  expect(heading.className).toContain('wrap-anywhere')
+  expect(screen.getByRole('rowheader', { name: label }).className).toContain('wrap-anywhere')
+  expect(screen.getByRole('status').className).toContain('wrap-anywhere')
+  const parts = (code: Element) => [...code.childNodes].map((node) => node.nodeName === 'WBR' ? '|' : node.textContent).join('')
+  const URL = 'http://|demo:|***@|203.0.113.10:|8080'
+  for (const code of heading.closest('li')!.querySelectorAll('code')) {
+    expect([code.className, parts(code)]).toEqual([expect.not.stringContaining('break-all'), URL])
+  }
+  fireEvent.click(screen.getAllByRole('button', { name: `Delete ${label}` })[0]!)
+  const dialog = screen.getByRole('alertdialog', { name: 'Delete proxy' })
+  expect(within(dialog).getByText(`Delete ${label}?`, { exact: false }).className).toContain('wrap-anywhere')
+  const code = dialog.querySelector('code')!
+  expect([code.className, parts(code)]).toEqual([expect.stringContaining('wrap-break-word'), URL])
+})
