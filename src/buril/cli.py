@@ -27,7 +27,7 @@ from pydantic import ValidationError
 from pydantic_settings import SettingsError
 
 from . import clock, db, keyfile, keys, owner
-from .config import Settings, settings, variable
+from .config import OLD_PREFIX, PREFIX, Settings, settings, variable
 
 
 class BadInput(Exception):
@@ -509,16 +509,25 @@ COMMANDS = {
 
 def setting_problems(exc: ValidationError | SettingsError) -> list[dict[str, str]]:
     """Name the variable of each bad setting. Do not show the value, because it can be a key."""
-    fix = "See the Settings table in README.md."
     if isinstance(exc, SettingsError):
         # pydantic-settings parses only the list settings as JSON.
         field = re.search(r'field "(\w+)"', str(exc))
         name = variable(field[1]) if field else "A BURIL_ variable"
-        return [error("bad_setting", f'{name}: Use a JSON list, for example ["<key>"].', fix)]
+        message = f'{name}: Use a JSON list, for example ["<key>"].'
+        return [error("bad_setting", message, setting_fix(name))]
     return [
-        error("bad_setting", f"{variable(str(item['loc'][0]))}: {item['msg']}.", fix)
+        error("bad_setting", f"{name}: {item['msg']}.", setting_fix(name))
         for item in exc.errors()
+        for name in [variable(str(item["loc"][0]))]
     ]
+
+
+def setting_fix(name: str) -> str:
+    """The fix of a bad setting. An old PYSCRAP_* name also gets its new name."""
+    if not name.startswith(OLD_PREFIX):
+        return "See the Settings table in README.md."
+    new = PREFIX + name.removeprefix(OLD_PREFIX)
+    return f"Rename {name} to {new} and give a valid value. See the Settings table in README.md."
 
 
 def main(argv: list[str] | None = None) -> int:
