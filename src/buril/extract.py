@@ -9,6 +9,8 @@ result. This module must return the same JSON shape:
 - A dict rule has `selector`, `selector_type` (auto, css, xpath), `type`
   (item, list), `output` (text, html, @attr, or a nested dict of rules) and
   `clean` (default true).
+- A dict rule with no `output` also reads the "a@href" shortcut in its CSS
+  selector. ScrapingBee does not document this form, but clients send it.
 - `html` is the outer HTML of the element.
 - `text` does not include the contents of <script> and <style>. To read
   ld+json, use `output: html`.
@@ -72,26 +74,39 @@ def _apply(node: Selector, rules: dict[str, Json]) -> dict[str, Json]:
 
 def _normalize(name: str, rule: Json) -> _Rule:
     if isinstance(rule, str):
-        selector, output = rule, "text"
-        # "a@href" is the attribute shortcut. An "@" inside brackets belongs
-        # to the selector, for example a[href*="@"].
-        at = rule.rfind("@")
-        if at > 0 and "]" not in rule[at:] and not rule.startswith("/"):
-            selector, output = rule[:at], rule[at:]
+        selector, output = _shortcut(rule)
         return _Rule(
             selector=selector, selector_type="auto", output=output, type="item", clean=True
         )
     if isinstance(rule, dict):
         if "selector" not in rule:
             raise RuleError(f"rule {name!r} has no selector")
+        selector = _string(name, rule, "selector", "")
+        selector_type = _string(name, rule, "selector_type", "auto")
+        out = rule.get("output", "text")
+        # With no output, "a@href" in an object rule is also the attribute shortcut.
+        if "output" not in rule and selector_type != "xpath":
+            selector, out = _shortcut(selector)
         return _Rule(
-            selector=_string(name, rule, "selector", ""),
-            selector_type=_string(name, rule, "selector_type", "auto"),
-            output=rule.get("output", "text"),
+            selector=selector,
+            selector_type=selector_type,
+            output=out,
             type=_string(name, rule, "type", "item"),
             clean=rule.get("clean", True),
         )
     raise RuleError(f"rule {name!r} must be a string or an object")
+
+
+def _shortcut(selector: str) -> tuple[str, str]:
+    """Split "a@href" into the selector "a" and the output "@href". Else the output is text.
+
+    An "@" inside brackets belongs to the selector, for example a[href*="@"].
+    An XPath keeps its "@", for example //a/@href.
+    """
+    at = selector.rfind("@")
+    if at > 0 and "]" not in selector[at:] and not selector.startswith("/"):
+        return selector[:at], selector[at:]
+    return selector, "text"
 
 
 def _string(name: str, rule: dict[str, Json], field: str, default: str) -> str:

@@ -72,6 +72,21 @@ def test_extract_returns_json_or_raises_rule_error(rules):
 
 
 @FAST
+@given(
+    st.sampled_from(["a", "li a", "ul > li a", 'a[href*="/"]', "h1.name", "h9"]),
+    st.sampled_from(["href", "class", "data-x"]),
+    st.sampled_from(["item", "list"]),
+)
+def test_an_object_rule_splits_the_attribute_like_the_string_shortcut(css, attr, kind):
+    shortcut = {"selector": f"{css}@{attr}", "type": kind}
+    explicit = {"selector": css, "type": kind, "output": f"@{attr}"}
+    out = extract(PAGE, {"s": shortcut, "e": explicit})
+    assert out["s"] == out["e"]
+    if kind == "item":
+        assert out["s"] == extract(PAGE, {"s": f"{css}@{attr}"})["s"]
+
+
+@FAST
 @given(st.text())
 def test_redact_takes_any_text(text):
     assert isinstance(redact(text), str)
