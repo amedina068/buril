@@ -12,7 +12,7 @@ Do these steps in order. Each pyscrap command takes `--json` and prints one obje
 ## Steps
 
 1. Run `docker info`. If it fails, ask the human to install or start Docker.
-2. Run `uname -m`. If the result is not `x86_64`, stop. The image is for `linux/amd64` only.
+2. Run `uname -m`. If the result is not `x86_64`, stop. The image is for `linux/amd64` only. It needs about 2.8 GB of disk.
 3. Start the container. If port 8080 is in use, use `-p 127.0.0.1:<free port>:8080` and that port in each URL.
 
    ```sh
