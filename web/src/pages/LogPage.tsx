@@ -22,7 +22,8 @@ const PHRASES: Record<number, string> = { 301: 'Moved Permanently', 302: 'Found'
   429: 'Too Many Requests', 500: 'Internal Server Error', 502: 'Bad Gateway',
   503: 'Service Unavailable', 504: 'Gateway Timeout' }
 const NONE: Filters = { label: '', host: '', errors: false }
-const COLUMNS = ['Time', 'Key', 'Host', 'Status', 'Duration', 'Error']
+// Status is second, so a phone shows it with no sideways scroll.
+const COLUMNS = ['Time', 'Status', 'Key', 'Host', 'Duration', 'Error']
 // Dense rows: 36 px high, 13 px text, one line each. The table scrolls sideways in its box.
 const CELL = 'h-9 border-b px-3 py-1.5 whitespace-nowrap'
 const HEAD = 'h-10 border-b px-3 py-0 text-start text-xs font-medium tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase'
@@ -159,12 +160,12 @@ export function LogPage() {
                 return (
                   <tr key={row.id} className="hover:bg-muted/60">
                     <td className={CELL}><Time iso={row.created_at} /></td>
-                    <td className={CELL}>{row.key_label}</td>
-                    <td className={CELL}>{row.host}</td>
                     <td className={cn(CELL, !ok && 'text-garnet')}>
                       <span aria-hidden="true" className={cn('me-2 inline-block size-2 rounded-full', ok ? 'bg-jade' : 'bg-garnet')} />
                       {statusLabel(row)}
                     </td>
+                    <td className={CELL}>{row.key_label}</td>
+                    <td className={CELL}>{row.host}</td>
                     <td className={cn(CELL, 'text-end')}>{row.duration_ms.toLocaleString()} ms</td>
                     {/* The error takes the width that is left. */}
                     <td className={cn(CELL, 'w-full max-w-0')}>
