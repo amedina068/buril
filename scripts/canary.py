@@ -19,7 +19,7 @@ import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -78,7 +78,7 @@ def ready(base: str, server: subprocess.Popen[bytes] | None) -> bool:
 
 
 @contextmanager
-def local_server(data_dir: Path) -> Iterator[tuple[str, str, subprocess.Popen[bytes]]]:
+def local_server(data_dir: Path) -> Generator[tuple[str, str, subprocess.Popen[bytes]]]:
     """Run `pyscrap serve` on a free loopback port. Drop its output: it holds a setup token."""
     key = secrets.token_urlsafe(24)
     with socket.socket() as probe:
