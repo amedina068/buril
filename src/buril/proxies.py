@@ -116,7 +116,7 @@ async def add(
     database: Database, label: str, url: str, country: str | None = None, *, premium: bool = False
 ) -> int:
     """Store a new proxy. Return its id. A bad URL raises ProxyURLError."""
-    # database.path is $DATA/buril.db, so its folder holds .secrets.
+    # database.path is $DATA/buril.db (or pyscrap.db), so its folder holds .secrets.
     token = _fernet(database.path.parent).encrypt(validate(url).encode())
     values = (label, token, display(url), _country(country), premium, clock.iso(clock.now()))
     sql = (

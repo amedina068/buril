@@ -62,7 +62,7 @@ def test_shutdown_closes_the_browsers_then_the_database(monkeypatch):
     close_db = db.Database.close
     monkeypatch.setattr(db.Database, "close", lambda self: (calls.append("db"), close_db(self)))
     with TestClient(create_app()) as client:
-        assert client.app.state.db.path.name == "pyscrap.db"
+        assert client.app.state.db.path.name == "buril.db"
     assert calls == ["chromium", "camoufox", "db"]
 
 

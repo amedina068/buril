@@ -110,7 +110,9 @@ class Settings(BaseSettings):
 
     @property
     def db_path(self) -> Path:
-        return self.data_dir / "pyscrap.db"
+        """$DATA/buril.db. An install from version 0.1 keeps its file, $DATA/pyscrap.db."""
+        path, old = self.data_dir / "buril.db", self.data_dir / "pyscrap.db"
+        return old if old.exists() and not path.exists() else path
 
 
 @lru_cache
