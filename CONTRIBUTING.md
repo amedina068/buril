@@ -13,7 +13,7 @@ buril is Python 3.13 with FastAPI, Playwright (Chromium), Camoufox and SQLite. T
 7. To change the admin app, run `npm run dev` in `web/`. Vite sends the API calls to `http://127.0.0.1:8080`.
 8. If the API runs on another address, set `BURIL_API`, for example `BURIL_API=http://127.0.0.1:8790 npm run dev`.
 
-The project pins `playwright==1.62.*` and `camoufox==0.5.9`. A new browser build can change the challenge handling and the proxy behavior. Dependabot does not propose minor or major updates of these two. Update them by hand, and run the browser tests and the compat suite.
+The project pins `playwright==1.62.*` and `camoufox==0.5.9`. A new browser build can change the challenge handling and the proxy behavior. Dependabot opens a separate `browsers` pull request for these packages, 7 days after a release. Before you merge it, run the browser tests, the compat suite and the canary (see "Browser updates and releases").
 
 ## Tests
 

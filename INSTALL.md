@@ -61,12 +61,13 @@ The image sets `BURIL_HOST`, `BURIL_PORT` and `BURIL_DATA_DIR`. Thus in the imag
 
 To upgrade a container that you started with `docker run`:
 
-1. Back up the volume. Read "Backup" in [README.md](README.md).
-2. Remove the old container: `docker stop -t 30 pyscrap && docker rm pyscrap`.
-3. In each `-e` option, change the prefix `PYSCRAP_` to `BURIL_`.
-4. Run the command of step 3 in "Steps" with your `-e` options. It uses the same volume `pyscrap`.
-5. Run `docker logs buril`. If a line names a `PYSCRAP_` variable, rename that variable.
-6. Tell the human to log in again at `http://localhost:<host port>/login`.
+1. Stop the old container: `docker stop -t 30 pyscrap`.
+2. Back up the volume: `docker run --rm -v pyscrap:/data -v "$PWD":/backup alpine tar czf /backup/pyscrap-0.1.tgz -C /data .`.
+3. Remove the old container: `docker rm pyscrap`.
+4. In each `-e` option, change the prefix `PYSCRAP_` to `BURIL_`.
+5. Run the command of step 3 in "Steps" with your `-e` options. It uses the same volume `pyscrap`.
+6. Run `docker logs buril`. If a line names a `PYSCRAP_` variable, rename that variable.
+7. Tell the human to log in again at `http://localhost:<host port>/login`.
 
 If the container `pyscrap` exists, `install.sh` stops. It prints the command that removes the container. The volume keeps the data.
 
