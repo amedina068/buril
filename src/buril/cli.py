@@ -27,7 +27,7 @@ from pydantic import ValidationError
 from pydantic_settings import SettingsError
 
 from . import clock, db, keyfile, keys, owner
-from .config import Settings, settings
+from .config import Settings, settings, variable
 
 
 class BadInput(Exception):
@@ -280,7 +280,8 @@ def status(args: argparse.Namespace) -> int:
     from . import fetch  # Here, because fetch loads Playwright.
 
     groups = fetch.browser_processes()
-    rows = [row for mark, found in (groups or {}).items() if mark != "server" for row in found]
+    mine = f"{fetch.instance()}_"  # Count only the browsers of this data dir.
+    rows = [row for mark, found in (groups or {}).items() if mark.startswith(mine) for row in found]
     data["browser_processes"] = None if groups is None else len(rows)
     data["browser_rss_mb"] = None if groups is None else round(sum(r[2] for r in rows) / 2**20)
     lines = [f"{name}: {value}" for name, value in data.items() if name != "browsers"]
@@ -428,7 +429,7 @@ def key_revoke(args: argparse.Namespace) -> int:
             args.command, {}, [error("full_key", "This is a full key.", fix)], 2, as_json=args.json
         )
     try:
-        key = in_db(lambda conn: keys.revoke(conn, args.ref))
+        key, newly = in_db(lambda conn: keys.revoke(conn, args.ref))
     except keys.UnknownKey:
         problem = error("unknown_key", f"No key has the id or prefix {args.ref[:8]}.", see)
         return emit(args.command, {}, [problem], 2, as_json=args.json)
@@ -437,7 +438,7 @@ def key_revoke(args: argparse.Namespace) -> int:
         return emit(args.command, {}, [error("ambiguous_key", message, see)], 2, as_json=args.json)
     except BootFailed as exc:
         return emit(args.command, {}, [exc.problem], as_json=args.json)
-    if key["revoked_at"]:
+    if not newly:
         message = f"Key {key['id']} was already revoked at {key['revoked_at']}."
         fix = "No action is necessary. The key stays revoked."
         return emit(
@@ -512,10 +513,10 @@ def setting_problems(exc: ValidationError | SettingsError) -> list[dict[str, str
     if isinstance(exc, SettingsError):
         # pydantic-settings parses only the list settings as JSON.
         field = re.search(r'field "(\w+)"', str(exc))
-        name = f"BURIL_{field[1].upper()}" if field else "A BURIL_ variable"
+        name = variable(field[1]) if field else "A BURIL_ variable"
         return [error("bad_setting", f'{name}: Use a JSON list, for example ["<key>"].', fix)]
     return [
-        error("bad_setting", f"BURIL_{str(item['loc'][0]).upper()}: {item['msg']}.", fix)
+        error("bad_setting", f"{variable(str(item['loc'][0]))}: {item['msg']}.", fix)
         for item in exc.errors()
     ]
 

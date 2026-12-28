@@ -115,6 +115,17 @@ class Settings(BaseSettings):
         return old if old.exists() and not path.exists() else path
 
 
+def variable(field: str) -> str:
+    """Name the variable that sets this field. It is the PYSCRAP_* name when only that name is set."""
+    env_file = Settings.model_config.get("env_file")
+    names = {
+        *EnvSettingsSource(Settings).env_vars,
+        *DotEnvSettingsSource(Settings, env_file=env_file).env_vars,
+    }
+    old, new = f"{OLD_PREFIX}{field.upper()}", f"{PREFIX}{field.upper()}"
+    return old if old.lower() in names and new.lower() not in names else new
+
+
 @lru_cache
 def settings() -> Settings:
     return Settings()

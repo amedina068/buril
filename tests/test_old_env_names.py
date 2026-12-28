@@ -81,8 +81,30 @@ def test_forwarded_allow_ips_has_no_prefix_and_no_warning(monkeypatch, warnings)
     assert lines(warnings) == []
 
 
-def test_a_bad_old_value_names_the_new_variable(monkeypatch, capsys):
-    monkeypatch.setenv("PYSCRAP_PORT", "not-a-port")
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("PYSCRAP_TIMEOUT", "abc"), ("PYSCRAP_PORT", "x"), ("PYSCRAP_API_KEYS", "x")],
+)
+def test_a_bad_old_value_names_the_old_variable(monkeypatch, capsys, name, value):
+    monkeypatch.delenv("BURIL_API_KEYS")
+    monkeypatch.setenv(name, value)
 
-    assert cli.main(["status", "--json"]) == 2
-    assert "BURIL_PORT" in capsys.readouterr().out
+    assert cli.main(["status"]) == 2
+    assert f"✗ {name}: " in capsys.readouterr().err
+
+
+def test_a_bad_old_value_in_the_env_file_names_the_old_variable(monkeypatch, tmp_path, capsys):
+    env_file = tmp_path / ".env"
+    env_file.write_text("PYSCRAP_TIMEOUT=abc\n")
+    monkeypatch.setitem(Settings.model_config, "env_file", env_file)
+
+    assert cli.main(["status"]) == 2
+    assert "✗ PYSCRAP_TIMEOUT: " in capsys.readouterr().err
+
+
+def test_a_bad_new_value_names_the_new_variable_when_both_are_set(monkeypatch, capsys):
+    monkeypatch.setenv("BURIL_TIMEOUT", "abc")
+    monkeypatch.setenv("PYSCRAP_TIMEOUT", "5")
+
+    assert cli.main(["status"]) == 2
+    assert "✗ BURIL_TIMEOUT: " in capsys.readouterr().err

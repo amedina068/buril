@@ -8,12 +8,13 @@ import sqlite3
 import stat
 import subprocess
 import sys
+from pathlib import Path
 
 import httpx
 import pytest
 from fixtures.cli import run
 
-from buril import cli, db, keyfile, owner
+from buril import cli, db, fetch, keyfile, owner
 from buril.config import Settings, settings
 
 
@@ -128,10 +129,13 @@ def test_key_create_list_and_revoke(capsys):
     assert key["key"] not in json.dumps(listed)
     assert listed["data"]["keys"][0]["monthly_quota"] == 10
     assert run(capsys, "key:revoke", "99")[0] == 2
-    assert run(capsys, "key:revoke", key["prefix"])[0] == 0
+    code, revoked = run(capsys, "key:revoke", key["prefix"])
+    assert code == 0
+    assert revoked["data"]["revoked_at"]
     code, again = run(capsys, "key:revoke", str(key["id"]))
     assert code == 3
     assert again["errors"][0]["code"] == "already_revoked"
+    assert again["data"]["revoked_at"] == revoked["data"]["revoked_at"]
     assert run(capsys, "key:create", "--name", "x", "--quota", "0")[0] == 2
 
     run(capsys, "key:create", "--name", "a")
@@ -312,6 +316,19 @@ def test_status_prints_one_line_for_each_browser(database, monkeypatch, capsys):
     assert "chromium: ready" in lines
     assert "camoufox: not installed" in lines
     assert not any(line.startswith("browsers") for line in lines)
+
+
+@pytest.mark.skipif(not Path("/proc/self/stat").exists(), reason="needs /proc")
+def test_status_counts_only_the_browsers_of_this_data_dir(database, capsys):
+    other = "0123456789abcdef_0123456789abcdef"  # The mark of a browser of another instance.
+    marks = [other, fetch.new_mark()]
+    started = [subprocess.Popen(["sleep", "60"], env={**os.environ, fetch.MARK: m}) for m in marks]
+    try:
+        assert run(capsys, "status")[1]["data"]["browser_processes"] == 1
+    finally:
+        for process in started:
+            process.kill()
+            process.wait()
 
 
 def test_install_with_an_owner_prints_the_login_url(capsys):
