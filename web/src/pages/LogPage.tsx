@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { request } from '../api'
 import type { LogPage as Page, LogRow as Row } from '../api-types'
+import { PageHeader } from '../components/PageHeader'
 import { EmptyState, ListError, StatusLine } from '../components/States'
 import { TableScroll } from '../components/TableScroll'
 import { Time } from '../components/Time'
@@ -107,8 +108,7 @@ export function LogPage() {
   const waiting = log.isPending ? [1, 2, 3, 4, 5] : searching ? [1] : []
   return (
     <>
-      <h1 className="mb-2">Log</h1>
-      <p className="mb-8 text-muted-foreground">One row for each request, newest first.</p>
+      <PageHeader title="Log" subtitle="One row for each request, newest first." />
       <form className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:flex lg:items-start" aria-label="Filters"
         onSubmit={(event) => {
           event.preventDefault()

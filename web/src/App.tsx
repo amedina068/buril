@@ -3,6 +3,7 @@ import { FlaskConical, Globe, KeyRound, LogOut, ScrollText } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type MouseEvent } from 'react'
 import { checkSession, logout, setupStatus } from './api'
 import { PRODUCT_NAME } from './brand'
+import { PageHeader } from './components/PageHeader'
 import { ListError, StatusLine } from './components/States'
 import { Button } from './components/ui/button'
 import { Wordmark } from './components/Wordmark'
@@ -123,10 +124,8 @@ function Shell({ path }: { path: string }) {
       <main id="main" className={`${FRAME} flex-1 pt-10 pb-16`}>
         <Suspense>
           {page ? <page.Page /> : (
-            <>
-              <h1>Page not found</h1>
-              <p>This page does not exist. Go to <a href="/keys" className="underline underline-offset-2" onClick={follow}>Keys</a>.</p>
-            </>
+            <PageHeader title="Page not found" subtitle={<>This page does not exist. Go to <a href="/keys"
+              className="underline underline-offset-2" onClick={follow}>Keys</a>.</>} />
           )}
           <FocusHeading key={path} />
         </Suspense>
