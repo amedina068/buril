@@ -41,7 +41,7 @@ def test_status_finds_the_headless_shell_that_a_launch_uses(
 
 class FakeBrowser:
     def __init__(self, **options) -> None:
-        self.options, self.closed, self.contexts = options, False, []
+        self.options, self.closed, self.contexts, self.asked = options, False, [], False
         self.hold = asyncio.Event()  # new_context waits for it.
 
     def is_connected(self) -> bool:
@@ -51,6 +51,7 @@ class FakeBrowser:
         self.closed = True
 
     async def new_context(self, **options) -> "FakeBrowser":
+        self.asked = True
         await self.hold.wait()
         self.contexts.append(FakeBrowser())
         return self.contexts[-1]
@@ -142,7 +143,8 @@ async def test_a_cancel_during_the_launch_blocks_no_recycle(monkeypatch, chromiu
 async def test_a_cancel_during_new_context_blocks_no_recycle(monkeypatch, chromium):
     use(monkeypatch, browser_max_pages=1)
     request = asyncio.ensure_future(open_page())
-    await soon(lambda: chromium.browsers)
+    # Wait for new_context. A cancel before it takes no page, so the browser stays open.
+    await soon(lambda: chromium.browsers and chromium.browsers[0].asked)
     request.cancel()
     with pytest.raises(asyncio.CancelledError):
         await request
