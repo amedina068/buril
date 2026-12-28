@@ -1,6 +1,7 @@
 import { CircleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { ApiError } from '../api'
 import { Alert } from './ui/alert'
 import { Button } from './ui/button'
 import { Card } from './ui/card'
@@ -39,7 +40,8 @@ export function ListSkeleton() {
  * the text names the list that did not load.
  */
 export function ListError({ what, query }: { what?: string; query: { error: Error | null; refetch: () => unknown } }) {
-  return query.error && (
+  // A refetch that got 401 keeps the list. The shell says that the session ended.
+  return query.error && !(query.error instanceof ApiError && query.error.ended) && (
     <Alert variant="destructive" className="items-center">
       <CircleAlert aria-hidden="true" />
       <p role="alert" className="flex-1">{what && `Cannot load the ${what}. `}{query.error.message}</p>

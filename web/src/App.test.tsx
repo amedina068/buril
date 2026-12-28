@@ -1,3 +1,4 @@
+import { focusManager } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
@@ -48,6 +49,31 @@ test('a failed background refetch of setup-status keeps the shell', async () => 
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
   expect(screen.getByRole('link', { name: 'Keys' })).toBeTruthy()
+})
+
+test('a session that ends while the tab is hidden keeps the open dialog and says so in one line', async () => {
+  answers(READY, [204], [200, []], NO_SESSION, NO_SESSION, [204], [200, []])
+  renderWithClient(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Create key' }))
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'kept-key' } })
+  // The tab comes back: the session probe and the key list refetch and get 401.
+  const refocus = () => act(async () => {
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  })
+  await refocus()
+  const line = 'Your session ended. Log in again in a new tab.'
+  expect(screen.getAllByText((_, node) => node?.textContent === line && node.tagName === 'P')).toHaveLength(1)
+  const link = screen.getByRole('link', { name: 'Log in again in a new tab', hidden: true })
+  expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/login', '_blank'])
+  expect(location.pathname).toBe('/keys')
+  expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('kept-key')
+  expect(screen.queryByText(/Cannot load the keys/)).toBeNull()
+  // After a login in the other tab, the next refetch works and the line goes away.
+  await refocus()
+  expect(screen.queryByText(line)).toBeNull()
+  focusManager.setFocused(undefined)
 })
 
 test('a slow boot shows Loading after 300 ms only, so a fast boot does not blink', async () => {

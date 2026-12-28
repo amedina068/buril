@@ -1,14 +1,23 @@
-import { QueryClient } from '@tanstack/react-query'
+import { QueryCache, QueryClient, type Query } from '@tanstack/react-query'
 import type { SetupStatus } from './api-types'
 import { navigate } from './useRoute'
 
 // The one query client. No automatic retry: a 401 must not repeat, and the boot page
 // has a Retry button.
-export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+export const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: queryFailed }),
+  defaultOptions: { queries: { retry: false } },
+})
 
-/** The one error shape of the admin API. Status 0 means that the server did not answer. */
+/** True after a refetch got 401. The shell then says that the session ended. */
+export const SESSION_ENDED = ['session-ended']
+
+/**
+ * The one error shape of the admin API. Status 0 means that the server did not answer.
+ * ended is true for a 401 that means that the session ended.
+ */
 export class ApiError extends Error {
-  constructor(readonly status: number, message: string, readonly field = '') {
+  constructor(readonly status: number, message: string, readonly field = '', readonly ended = false) {
     super(message)
   }
 }
@@ -16,8 +25,8 @@ export class ApiError extends Error {
 type Options = { method?: string; body?: unknown; redirect?: boolean }
 
 /**
- * Call the admin API. With redirect, a 401 goes to the login page. Only a read redirects by
- * default. A write keeps the page, so that a form keeps its values for a second try.
+ * Call the admin API. With redirect, a 401 means that the session ended. Only a read has redirect
+ * by default. A write keeps the page, so that a form keeps its values for a second try.
  */
 export async function request<T = void>(
   path: string,
@@ -33,23 +42,39 @@ export async function request<T = void>(
   } catch {
     throw new ApiError(0, 'Cannot reach the server.')
   }
-  if (response.status === 401 && redirect && location.pathname !== '/login') {
-    // A 401 after a good session probe means that the session ended, so the login page says so.
-    const reason = queryClient.getQueryData(['session']) === true ? '&reason=expired' : ''
-    queryClient.clear() // No data of the ended session stays readable, for example after Back.
-    const next = encodeURIComponent(location.pathname + location.search)
-    navigate(`/login?next=${next}${reason}`, true)
-  }
+  const ended = response.status === 401 && redirect
+  // A read is a query. The query cache decides if the page stays.
+  if (ended && method !== 'GET') toLogin()
+  if (response.ok && queryClient.getQueryData(SESSION_ENDED)) queryClient.setQueryData(SESSION_ENDED, false)
   if (!response.ok) {
     const error: unknown = await response.json().catch(() => null)
     const message = text(error, 'message') ?? `The server answered ${response.status}.`
-    throw new ApiError(response.status, message, text(error, 'field') ?? '')
+    throw new ApiError(response.status, message, text(error, 'field') ?? '', ended)
   }
   if (response.status === 204) return undefined as T
   const data: unknown = await response.json().catch(() => {
     throw new ApiError(response.status, 'The server answer is not valid JSON.')
   })
   return data as T
+}
+
+/**
+ * A 401 of a first load goes to the login page. A 401 of a refetch keeps the page and its data,
+ * for example an open dialog. Then the shell says that the session ended.
+ */
+function queryFailed(error: Error, query: Query<unknown, unknown, unknown>) {
+  if (!(error instanceof ApiError && error.ended)) return
+  if (query.state.data === undefined) toLogin()
+  else queryClient.setQueryData(SESSION_ENDED, true)
+}
+
+function toLogin() {
+  if (location.pathname === '/login') return
+  // A 401 after a good session probe means that the session ended, so the login page says so.
+  const reason = queryClient.getQueryData(['session']) === true ? '&reason=expired' : ''
+  queryClient.clear() // No data of the ended session stays readable, for example after Back.
+  const next = encodeURIComponent(location.pathname + location.search)
+  navigate(`/login?next=${next}${reason}`, true)
 }
 
 /** A string field of an error body, which can be any JSON or no JSON. */

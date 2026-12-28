@@ -206,7 +206,7 @@ export function PlaygroundPage() {
         </form>
         <Tabs defaultValue="body" className="min-w-0 overflow-hidden rounded-xl border bg-card">
           <div className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3">
-            <StatusLine tone={run?.error && 'error'} className="my-0 me-auto">{statusText(run, seconds)}</StatusLine>
+            <StatusLine tone={run?.error && 'error'} className="my-0 me-auto wrap-anywhere">{statusText(run, seconds)}</StatusLine>
             {result && (
               <TabsList>
                 <TabsTrigger value="body">Body</TabsTrigger>

@@ -3,6 +3,7 @@
 Vite dev injects style elements and sends no CSP, so these tests need the production build.
 """
 
+import json
 import os
 from pathlib import Path
 
@@ -375,6 +376,38 @@ async def test_long_names_keep_the_phone_page_and_its_dialogs_on_screen(built, l
             # The "…" can be a second box on the same line, so the test counts the line tops.
             tops = "(code) => new Set([...code.getClientRects()].map((box) => box.top)).size"
             assert await prefix.evaluate(tops) == 1
+        finally:
+            await browser.close()
+
+
+async def test_a_long_word_in_the_playground_status_line_wraps_in_the_card(built, live_server):
+    """A failed run names a proxy label of 100 characters with no space. The answer is a fake."""
+    message = f"The proxy {'P' * 100} did not answer."
+    result = {"status": 502, "headers": {}, "duration_ms": 900, "truncated": False}
+    result |= {"binary": False, "body": json.dumps({"message": message})}
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(executable_path=settings().chromium_path or None)
+        try:
+            context = await browser.new_context(
+                viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True
+            )
+            page = await context.new_page()
+            await page.route("**/admin/api/playground", lambda r: r.fulfill(json=result))
+            await page.goto(f"{live_server}/setup?token={owner.new_token(settings().data_dir)}")
+            await page.get_by_label("Owner password").fill(PASSWORD)
+            await page.get_by_role("button", name="Save password").click()
+            await page.get_by_role("heading", name="Keys").wait_for()
+            await page.goto(f"{live_server}/playground")
+            await page.get_by_label("URL").fill("https://example.com")
+            await page.get_by_role("button", name="Run", exact=True).click()
+            status = page.get_by_role("status").filter(has_text="did not answer")
+            await status.wait_for()
+            inside = """(line) => {
+              const card = line.closest('[class*="rounded-xl"]').getBoundingClientRect()
+              const box = line.getBoundingClientRect()
+              return line.scrollWidth <= line.clientWidth && box.right <= card.right
+            }"""
+            assert await status.evaluate(inside)
         finally:
             await browser.close()
 

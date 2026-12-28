@@ -90,7 +90,10 @@ def test_a_bad_old_value_names_the_old_variable(monkeypatch, capsys, name, value
     monkeypatch.setenv(name, value)
 
     assert cli.main(["status"]) == 2
-    assert f"✗ {name}: " in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert f"✗ {name}: " in err
+    new = name.replace("PYSCRAP_", "BURIL_")
+    assert f"Fix: Rename {name} to {new} and give a valid value. See the Settings" in err
 
 
 def test_a_bad_old_value_in_the_env_file_names_the_old_variable(monkeypatch, tmp_path, capsys):
