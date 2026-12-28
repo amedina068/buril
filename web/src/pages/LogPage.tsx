@@ -108,8 +108,8 @@ export function LogPage() {
   return (
     <>
       <h1 className="mb-2">Log</h1>
-      <p className="mt-0 mb-8 text-muted-foreground">One row for each request, newest first.</p>
-      <form className="my-0 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:flex lg:items-start" aria-label="Filters"
+      <p className="mb-8 text-muted-foreground">One row for each request, newest first.</p>
+      <form className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:flex lg:items-start" aria-label="Filters"
         onSubmit={(event) => {
           event.preventDefault()
           apply({ ...draft, host: draft.host.trim() })
@@ -146,7 +146,7 @@ export function LogPage() {
       {(!!rows?.length || !!waiting.length) && (
         <TableScroll label="Log rows" className="rounded-xl border">
           {/* The frame is a hairline, so the last row needs no line of its own. */}
-          <table className="my-0 w-full text-[13px] leading-5 [&_tbody>tr:last-child>td]:border-b-0">
+          <table className="w-full text-[13px] leading-5 [&_tbody>tr:last-child>td]:border-b-0">
             <thead>
               <tr>
                 {COLUMNS.map((name) => (

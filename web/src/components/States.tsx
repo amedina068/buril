@@ -42,7 +42,7 @@ export function ListError({ what, query }: { what?: string; query: { error: Erro
   return query.error && (
     <Alert variant="destructive" className="items-center">
       <CircleAlert aria-hidden="true" />
-      <p role="alert" className="my-0 flex-1">{what && `Cannot load the ${what}. `}{query.error.message}</p>
+      <p role="alert" className="flex-1">{what && `Cannot load the ${what}. `}{query.error.message}</p>
       <Button variant="outline" className="h-8 text-foreground" onClick={() => query.refetch()}>Try again</Button>
     </Alert>
   )
@@ -55,8 +55,8 @@ export function ListError({ what, query }: { what?: string; query: { error: Erro
 export function EmptyState({ title, text, children }: { title?: string; text?: ReactNode; children?: ReactNode }) {
   return (
     <Card className="grid justify-items-center gap-2 py-12 text-center">
-      {title && <p className="my-0 text-base font-semibold">{title}</p>}
-      {text && <p className="mt-0 mb-2 text-muted-foreground">{text}</p>}
+      {title && <p className="text-base font-semibold">{title}</p>}
+      {text && <p className="mb-2 text-muted-foreground">{text}</p>}
       {children}
     </Card>
   )

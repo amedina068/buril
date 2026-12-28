@@ -76,9 +76,9 @@ export function SetupPage() {
           {linkError}
         </Alert>
       ) : !check.data ? (
-        <p className="my-0 text-muted-foreground">Loading…</p>
+        <p className="text-muted-foreground">Loading…</p>
       ) : (
-        <form className="my-0 flex flex-col gap-6" onSubmit={submit} noValidate>
+        <form className="flex flex-col gap-6" onSubmit={submit} noValidate>
           <Field>
             <Label htmlFor="password">Owner password</Label>
             <Input id="password" ref={field} type={shown ? 'text' : 'password'}

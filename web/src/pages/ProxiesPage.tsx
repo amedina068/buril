@@ -12,9 +12,9 @@ import { Time } from '../components/Time'
 import { Button } from '../components/ui/button'
 import { Label } from '../components/ui/label'
 import { Switch } from '../components/ui/switch'
+import { Table, TableCell, TableHead } from '../components/ui/table'
 import { useOnce } from '../useOnce'
 
-const HEAD = 'h-10 text-xs font-medium tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase'
 const dot = (color: string) => <span aria-hidden="true" className={`me-1.5 inline-block size-2 rounded-full ${color}`} />
 
 /** The values of a proxy, for a table row and for a phone card. State is a dot and a word. */
@@ -86,7 +86,7 @@ export function ProxiesPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="mb-2">Proxies</h1>
-          <p className="my-0 text-muted-foreground">
+          <p className="text-muted-foreground">
             Requests use the enabled proxies of the pool. Test a proxy after you add it.
           </p>
         </div>
@@ -103,32 +103,32 @@ export function ProxiesPage() {
         <>
           <div className="overflow-hidden rounded-xl border max-sm:hidden [&>[role=region]]:-outline-offset-2">
             <TableScroll label="Proxies">
-              <table className="my-0 w-full text-sm [&_tbody_tr:last-child>*]:border-b-0">
+              <Table>
                 <thead>
                   <tr>
                     {['Label', 'Proxy', 'Country', 'Premium', 'Enabled', 'Last check', 'Actions'].map(
-                      (name) => <th key={name} scope="col" className={HEAD}>{name}</th>)}
+                      (name) => <TableHead key={name}>{name}</TableHead>)}
                   </tr>
                 </thead>
                 <tbody>
                   {list.data.map((proxy) => (
                     <tr key={proxy.id} className={cn(!proxy.enabled && 'text-muted-foreground')}>
-                      <th scope="row" className="font-medium">{proxy.label}</th>
-                      {values(proxy).map(([name, value]) => <td key={name}>{value}</td>)}
-                      <td>{actions(proxy)}</td>
+                      <TableHead scope="row">{proxy.label}</TableHead>
+                      {values(proxy).map(([name, value]) => <TableCell key={name}>{value}</TableCell>)}
+                      <TableCell>{actions(proxy)}</TableCell>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </TableScroll>
           </div>
           <ul aria-label="Proxies" className="my-4 grid gap-3 sm:hidden">
             {list.data.map((proxy) => (
               <li key={proxy.id} className={cn('rounded-xl border bg-card p-4', !proxy.enabled && 'text-muted-foreground')}>
-                <h2 className="mt-0 mb-3 text-base">{proxy.label}</h2>
-                <dl className="my-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                <h2 className="mb-3 text-base font-semibold">{proxy.label}</h2>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                   {values(proxy).map(([name, value]) => (
-                    <Fragment key={name}><dt className="text-muted-foreground">{name}</dt><dd className="ms-0 min-w-0">{value}</dd></Fragment>
+                    <Fragment key={name}><dt className="text-muted-foreground">{name}</dt><dd className="min-w-0">{value}</dd></Fragment>
                   ))}
                 </dl>
                 <div className="mt-3">{actions(proxy)}</div>
@@ -183,7 +183,7 @@ function ProxyForm({ proxy, onClose }: { proxy: Proxy | null; onClose: Close }) 
     <div className="my-4 flex items-center justify-between gap-4 pointer-coarse:min-h-11">
       <div>
         <Label htmlFor={`proxy-${name}`}>{label}</Label>
-        <p id={`proxy-${name}-hint`} className="my-0 text-sm text-muted-foreground">{hint}</p>
+        <p id={`proxy-${name}-hint`} className="text-sm text-muted-foreground">{hint}</p>
       </div>
       <Switch id={`proxy-${name}`} checked={form[name]} aria-describedby={`proxy-${name}-hint`}
         onChange={(event) => setForm({ ...form, [name]: event.target.checked })} />
@@ -207,7 +207,7 @@ function ProxyForm({ proxy, onClose }: { proxy: Proxy | null; onClose: Close }) 
           maxLength={2} {...field('country')} />
         {toggle('premium', 'Premium', 'Use this proxy only for requests with premium_proxy=true.')}
         {proxy && toggle('enabled', 'Enabled', 'Requests can use this proxy.')}
-        {save.error && !FIELDS.includes(save.error.field) && <p role="alert">{save.error.message}</p>}
+        {save.error && !FIELDS.includes(save.error.field) && <p role="alert" className="text-garnet">{save.error.message}</p>}
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="outline" onClick={() => onClose()}>Cancel</Button>
           <Button type="submit" aria-disabled={save.isPending || undefined}>
@@ -226,9 +226,9 @@ function DeleteProxy({ proxy, onClose }: { proxy: Proxy; onClose: Close }) {
     () => `Proxy ${proxy.label} deleted.`)
   return (
     <Dialog title="Delete proxy" onClose={() => onClose()} initialFocus={cancel} alert>
-      <p>Delete {proxy.label}? Requests stop using this proxy at once.</p>
-      {!proxy.error && <p>Proxy URL: <code className="font-mono break-all">{proxy.display}</code></p>}
-      {remove.error && <p role="alert">{remove.error.message}</p>}
+      <p className="my-4">Delete {proxy.label}? Requests stop using this proxy at once.</p>
+      {!proxy.error && <p className="my-4">Proxy URL: <code className="font-mono break-all">{proxy.display}</code></p>}
+      {remove.error && <p role="alert" className="my-4 text-garnet">{remove.error.message}</p>}
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="outline" ref={cancel} onClick={() => onClose()}>Cancel</Button>
         <Button className="bg-garnet text-background hover:bg-garnet/85" aria-disabled={remove.isPending || undefined}

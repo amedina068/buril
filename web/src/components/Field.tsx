@@ -14,7 +14,8 @@ export function Field({ prefix, name, label, hint, error, ...input }: Props) {
   const bad = error?.field === name
   const described = [hint && `${id}-hint`, bad && `${id}-error`].filter(Boolean).join(' ')
   return (
-    <FieldPart>
+    // Only the dialogs use this part. The margins of two fields collapse to one gap.
+    <FieldPart className="my-4">
       <Label htmlFor={id}>{label}</Label>
       <Input id={id} name={name} aria-invalid={bad || undefined} aria-describedby={described || undefined}
         {...input} />

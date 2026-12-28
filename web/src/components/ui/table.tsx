@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 const CELL = 'h-11 border-b px-3 align-middle [tr:last-child>&]:border-b-0'
 
 export function Table({ className, ...props }: ComponentProps<'table'>) {
-  return <table data-slot="table" className={cn('my-0 w-full text-sm', className)} {...props} />
+  return <table data-slot="table" className={cn('w-full text-sm', className)} {...props} />
 }
 
 /** A column head, or with scope="row" the head of a row. */
