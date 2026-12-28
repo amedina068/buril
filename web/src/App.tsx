@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FlaskConical, Globe, KeyRound, LogOut, ScrollText } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type MouseEvent } from 'react'
-import { checkSession, logout, setupStatus } from './api'
+import { checkSession, logout, SESSION_ENDED, setupStatus } from './api'
+import { SessionEnded } from './components/ErrorText'
 import { PRODUCT_NAME } from './brand'
 import { PageHeader } from './components/PageHeader'
 import { ListError, StatusLine } from './components/States'
@@ -91,6 +92,8 @@ function skip(event: MouseEvent<HTMLAnchorElement>) {
 function Shell({ path }: { path: string }) {
   const client = useQueryClient()
   const [error, setError] = useState('')
+  // A refetch that got 401 sets this. The page keeps its state, for example an open dialog.
+  const ended = useQuery({ queryKey: SESSION_ENDED, queryFn: () => false, initialData: false, staleTime: Infinity }).data
   const page = pages.find((page) => page.path === path)
   // Clear the cache, so that no data of the session stays readable after logout.
   const logOut = () =>
@@ -120,6 +123,7 @@ function Shell({ path }: { path: string }) {
           </Button>
         </div>
         {error && <p role="alert" className={`${FRAME} my-4 text-garnet`}>{error}</p>}
+        {ended && <StatusLine tone="error" className={`${FRAME} my-4`}><SessionEnded /></StatusLine>}
       </header>
       <main id="main" className={`${FRAME} flex-1 pt-10 pb-16`}>
         <Suspense>
