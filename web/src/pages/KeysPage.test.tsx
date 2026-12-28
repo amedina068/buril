@@ -8,10 +8,16 @@ const row = { id: 1, name: 'ci <img src=x onerror=alert(1)>', prefix: 'psk_abcd'
 const KEY = 'psk_abcdefghijklmnopqrstuvwxyz012345'
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const escape = () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-// A slow answer, as on a network, so the test can see the busy button.
-const slow = (fetch: ReturnType<typeof answers>, status: number, body: unknown) =>
-  fetch.mockImplementationOnce(() => new Promise((done) =>
-    setTimeout(() => done(new Response(JSON.stringify(body), { status })), 50)))
+// Hold the next answer until the test releases it. Thus the request is busy for each click
+// of the test, also on a slow machine, and the test can see the busy button.
+const hold = (fetch: ReturnType<typeof answers>, status: number, body: unknown) => {
+  let release = () => { /* The promise sets it at once. */ }
+  const answer = new Promise<Response>((done) => {
+    release = () => done(new Response(JSON.stringify(body), { status }))
+  })
+  fetch.mockImplementationOnce(() => answer)
+  return release
+}
 
 afterEach(() => {
   vi.useRealTimers()
@@ -20,7 +26,7 @@ afterEach(() => {
 
 test('create checks the fields, sends one request, and moves the focus to the field with the error', async () => {
   const fetch = answers([200, []])
-  slow(fetch, 422, { message: 'Type a name.', field: 'name' })
+  const release = hold(fetch, 422, { message: 'Type a name.', field: 'name' })
   renderWithClient(<KeysPage />)
   await screen.findByText('No API keys yet. Create one to start scraping.')
   fireEvent.click(screen.getByRole('button', { name: 'Create key' }))
@@ -46,6 +52,7 @@ test('create checks the fields, sends one request, and moves the focus to the fi
   await waitFor(() => expect(create.textContent).toBe('Creating…'))
   expect([create.getAttribute('aria-disabled'), document.activeElement]).toEqual(['true', create])
   fireEvent.click(create)
+  release()
   await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'))
   expect(document.activeElement).toBe(name)
   expect(name.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id)
@@ -118,7 +125,7 @@ test('the list scrolls in its own box and shows usage, the quota state and the r
 
 test('revoke needs a confirm, sends one request, announces the result and moves the focus', async () => {
   const fetch = answers([200, [row]], [204])
-  slow(fetch, 200, [{ ...row, revoked_at: '2026-12-05T10:00:00Z' }])
+  const release = hold(fetch, 200, [{ ...row, revoked_at: '2026-12-05T10:00:00Z' }])
   renderWithClient(<main><KeysPage /></main>)
   const trigger = await screen.findByRole('button', { name: `Revoke ${row.name}` })
   trigger.focus() // As a real click does. The Dialog returns the focus to its trigger.
@@ -134,6 +141,7 @@ test('revoke needs a confirm, sends one request, announces the result and moves 
   await waitFor(() => expect(revoke.textContent).toBe('Revoking…'))
   expect([revoke.getAttribute('aria-disabled'), document.activeElement]).toEqual(['true', revoke])
   fireEvent.click(revoke)
+  release()
   // The dialog hides the page from queries by role. It closes after the list refresh.
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(screen.queryByRole('button', { name: /^Revoke/ })).toBeNull()
@@ -145,7 +153,7 @@ test('revoke needs a confirm, sends one request, announces the result and moves 
 
 test('Cancel and Escape do not close the dialog while the key is in creation', async () => {
   const fetch = answers([200, []])
-  slow(fetch, 201, { ...row, key: KEY })
+  const release = hold(fetch, 201, { ...row, key: KEY })
   renderWithClient(<KeysPage />)
   fireEvent.click(await screen.findByRole('button', { name: 'Create key' }))
   type('Name', 'ci')
@@ -155,5 +163,6 @@ test('Cancel and Escape do not close the dialog while the key is in creation', a
   expect(cancel.getAttribute('aria-disabled')).toBe('true')
   fireEvent.click(cancel)
   escape()
+  release()
   expect((await screen.findByLabelText<HTMLInputElement>('API key')).value).toBe(KEY)
 })
