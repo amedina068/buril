@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test } from 'vitest'
+import { PRODUCT_NAME } from './brand'
 import { LoginPage } from './pages/LoginPage'
 import { SetupPage } from './pages/SetupPage'
 import { answers, renderWithClient } from './testing'
@@ -27,7 +28,7 @@ test('setup removes the token, blocks a short password, and goes to Keys', async
   const fetch = answers(TOKEN_OK, [204])
   renderWithClient(<SetupPage />)
   expect(location.search).toBe('')
-  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Set up pyscrap' }))
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: `Set up ${PRODUCT_NAME}` }))
   await screen.findByLabelText('Owner password')
   expect(fetch.mock.calls[0]![0]).toBe('/admin/api/setup/status?token=abc')
   submit('Owner password', 'a'.repeat(11), 'Save password')
@@ -96,7 +97,7 @@ test.each([
   history.replaceState(null, '', '/login')
   answers([status, { message, field }])
   renderWithClient(<LoginPage />)
-  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Log in to pyscrap' }))
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: `Log in to ${PRODUCT_NAME}` }))
   submit('Password', 'x', 'Log in')
   expect((await screen.findByRole('alert')).textContent).toBe(message)
   expect(location.pathname).toBe('/login')
@@ -116,7 +117,7 @@ test('login tells how to reset a forgotten password', () => {
   history.replaceState(null, '', '/login')
   renderWithClient(<LoginPage />)
   expect(screen.getByText(/^Forgot the password\?/).textContent).toBe(
-    'Forgot the password? Run pyscrap owner:reset on the server.',
+    `Forgot the password? Run ${PRODUCT_NAME} owner:reset on the server.`,
   )
   expect(screen.queryByText('Your session ended. Log in again.')).toBeNull()
 })
