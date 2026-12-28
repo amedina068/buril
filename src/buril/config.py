@@ -1,15 +1,59 @@
+import logging
 from functools import lru_cache
 from pathlib import Path
+from typing import Any, override
 
 from fastapi import FastAPI
 from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic.fields import FieldInfo
+from pydantic_settings import (
+    BaseSettings,
+    DotEnvSettingsSource,
+    EnvSettingsSource,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
+
+log = logging.getLogger("buril.config")
+OLD_PREFIX, PREFIX = "PYSCRAP_", "BURIL_"
+
+
+class _OldNames(PydanticBaseSettingsSource):
+    """Read the PYSCRAP_* names of version 0.1, below the BURIL_* names. Remove in 0.3."""
+
+    def __init__(self, settings_cls: type[BaseSettings], *new: PydanticBaseSettingsSource) -> None:
+        super().__init__(settings_cls)
+        env_file = next(s.env_file for s in new if isinstance(s, DotEnvSettingsSource))
+        self.new = new
+        self.old = (
+            DotEnvSettingsSource(settings_cls, env_file=env_file, env_prefix=OLD_PREFIX),
+            EnvSettingsSource(settings_cls, env_prefix=OLD_PREFIX),
+        )
+
+    @override
+    def get_field_value(self, field: FieldInfo, field_name: str) -> tuple[Any, str, bool]:
+        return None, field_name, False  # __call__ reads the values.
+
+    @override
+    def __call__(self) -> dict[str, Any]:
+        # A field with an alias, for example FORWARDED_ALLOW_IPS, has no prefix to rename.
+        names = {k for k, f in self.settings_cls.model_fields.items() if f.validation_alias is None}
+        old = {k: v for source in self.old for k, v in source().items() if k in names}
+        new = {name for source in self.new for name in source()}
+        for name in sorted(old):
+            was, now = f"{OLD_PREFIX}{name.upper()}", f"{PREFIX}{name.upper()}"
+            # The line names the variables only. A value can be a key.
+            if name in new:
+                log.warning("%s has no effect, because %s is set.", was, now)
+            else:
+                log.warning("%s is an old name. Rename it to %s.", was, now)
+        return {name: value for name, value in old.items() if name not in new}
 
 
 class Settings(BaseSettings):
     """Service settings. Each value comes from an env variable or from .env. The env wins."""
 
-    model_config = SettingsConfigDict(env_prefix="BURIL_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix=PREFIX, env_file=".env", extra="ignore")
 
     # The keys that callers send as `api_key`. Give each caller its own key.
     api_keys: list[str] = Field(default_factory=list)
@@ -50,6 +94,19 @@ class Settings(BaseSettings):
     # The host names that the admin app accepts for a write, comma-separated.
     # The admin app always accepts an IP address and localhost.
     allowed_hosts: str = ""
+
+    @classmethod
+    @override
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        old_names = _OldNames(settings_cls, env_settings, dotenv_settings)
+        return init_settings, env_settings, dotenv_settings, old_names, file_secret_settings
 
     @property
     def db_path(self) -> Path:

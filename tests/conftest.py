@@ -82,11 +82,11 @@ def fast_scrypt(request, monkeypatch):
 def isolated(monkeypatch, tmp_path):
     """Give each test clean settings and clean module state.
 
-    The settings ignore .env and the BURIL_* variables of the shell.
+    The settings ignore .env and the BURIL_* and PYSCRAP_* variables of the shell.
     BURIL_CHROMIUM_PATH stays, because the browser tests use it.
     """
     for name in list(os.environ):
-        if name.startswith("BURIL_") and name != "BURIL_CHROMIUM_PATH":
+        if name.startswith(("BURIL_", "PYSCRAP_")) and name != "BURIL_CHROMIUM_PATH":
             monkeypatch.delenv(name)
     monkeypatch.setitem(Settings.model_config, "env_file", None)
     monkeypatch.setenv("BURIL_DATA_DIR", str(tmp_path / "data"))
