@@ -176,6 +176,17 @@ def test_the_docs_do_not_keep_the_old_forward_headers_redirect_limit():
     assert "a redirect hop gets no forwarded header" in README
 
 
+def test_the_params_table_header_names_the_current_version():
+    version = re.search(r'^version = "(\d+\.\d+)', (ROOT / "pyproject.toml").read_text(), re.M)[1]
+    assert f"| Param | v{version} |" in section(README, "Supported params")
+
+
+def test_the_status_codes_give_the_request_line_limit_of_the_http_server():
+    codes = section(README, "Status codes")
+    assert "A request line of more than 64 KB gets 400 with a plain-text body" in codes
+    assert "Send a shorter URL." in codes
+
+
 def test_the_login_page_links_to_a_readme_section_that_exists():
     page = (ROOT / "web/src/pages/LoginPage.tsx").read_text()
     anchor = re.search(r"github\.com/amedina068/buril#([\w-]+)", page)[1]
