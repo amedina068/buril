@@ -7,7 +7,9 @@ test('the hidden UTC text is positioned inside its time element, so it cannot wi
   const time = container.querySelector('time')!
   const hidden = time.querySelector('span')!
   expect(hidden.textContent).toBe(' (2026-12-04 10:00:00 UTC)')
-  expect(getComputedStyle(hidden).position).toBe('absolute')
-  // An absolute box uses the nearest positioned ancestor. With none, it can get out of a scroll box.
-  expect(getComputedStyle(time).position).toBe('relative')
+  expect(hidden.className).toBe('sr-only')
+  // sr-only is an absolute box. It uses the nearest positioned ancestor. With none, it can get out of a scroll box.
+  expect(time.className).toBe('relative')
+  // The CSP blocks a style attribute in HTML.
+  expect(container.querySelector('[style]')).toBeNull()
 })
