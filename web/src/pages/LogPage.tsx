@@ -1,12 +1,11 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { CircleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { request } from '../api'
 import type { LogPage as Page, LogRow as Row } from '../api-types'
+import { EmptyState, ListError, StatusLine } from '../components/States'
 import { TableScroll } from '../components/TableScroll'
 import { Time } from '../components/Time'
-import { Alert } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
 import { Checkbox } from '../components/ui/checkbox'
 import { Field, FieldDescription } from '../components/ui/field'
@@ -137,21 +136,12 @@ export function LogPage() {
           <Button type="button" variant="outline" className="h-10" onClick={clear}>Clear filters</Button>
         </div>
       </form>
-      {log.error && (
-        <Alert variant="destructive" role="alert" className="mt-6">
-          <CircleAlert aria-hidden="true" />
-          {log.error.message}
-        </Alert>
-      )}
-      <p role="status" className="mt-8 mb-3 min-h-5 text-sm text-muted-foreground">{status}</p>
-      {empty && (
-        <div className="rounded-xl border border-dashed px-6 py-10 text-center text-muted-foreground">
-          {filtered ? <Button variant="outline" className="h-10" onClick={clear}>Clear filters</Button> : (
-            <p className="my-0">No requests yet. Run a test in the Playground, or send a request to{' '}
-              <code className="font-mono text-foreground">{location.origin}/api/v1/</code>.</p>
-          )}
-        </div>
-      )}
+      <StatusLine className="mt-8">{status}</StatusLine>
+      <ListError what="log" query={log} />
+      {/* With filters, the status line says that no row matches. */}
+      {empty && (filtered ? <EmptyState><Button variant="outline" className="h-10" onClick={clear}>Clear filters</Button></EmptyState>
+        : <EmptyState title="No requests yet." text={<>Run a test in the Playground, or send a request to{' '}
+          <code className="font-mono text-foreground">{location.origin}/api/v1/</code>.</>} />)}
       {(!!rows?.length || !!waiting.length) && (
         <TableScroll label="Log rows" className="rounded-xl border">
           {/* The frame is a hairline, so the last row needs no line of its own. */}

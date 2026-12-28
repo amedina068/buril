@@ -43,7 +43,9 @@ test('Load more follows next_before and appends the next page once', async () =>
 test('the filters show the no-match state, and Clear filters goes back', async () => {
   const fetch = serve({ '/log/labels': [] })
   renderWithClient(<LogPage />)
-  expect((await screen.findByText(/No requests yet/)).textContent).toMatch('/api/v1/')
+  await screen.findByText('No requests yet.')
+  expect(screen.getByText(/^Run a test in the Playground/).textContent).toBe(
+    `Run a test in the Playground, or send a request to ${location.origin}/api/v1/.`)
   fireEvent.change(screen.getByLabelText('Host'), { target: { value: ' example.org ' } })
   fireEvent.click(screen.getByLabelText('Errors only'))
   fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }))
@@ -51,7 +53,7 @@ test('the filters show the no-match state, and Clear filters goes back', async (
   expect(fetch).toHaveBeenCalledWith('/admin/api/log?host=example.org&errors=1', expect.anything())
   expect(location.search).toBe('?host=example.org&errors=1')
   fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[1]!)
-  await screen.findByText(/No requests yet/)
+  await screen.findByText('No requests yet.')
   expect(screen.getByLabelText('Host')).toHaveProperty('value', '')
   expect(document.activeElement).toBe(screen.getByLabelText('Key'))
   expect(location.search).toBe('')
@@ -113,7 +115,7 @@ test('skeleton rows and a status line show while the first page loads', async ()
   renderWithClient(<LogPage />)
   expect(screen.getByRole('status').textContent).toBe('Loading the log…')
   expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
-  expect(screen.queryByText(/No requests yet/)).toBeNull()
+  expect(screen.queryByText('No requests yet.')).toBeNull()
   release(new Response(JSON.stringify({ rows: [at(1)], next_before: null })))
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe('1 row shown.'))
   expect(document.querySelector('[data-slot="skeleton"]')).toBeNull()
@@ -125,4 +127,21 @@ test('the page sets no style attribute, which the CSP blocks in HTML', async () 
   const { container } = renderWithClient(<LogPage />)
   await screen.findByText('502 Bad Gateway')
   expect(container.querySelector('[style]')?.outerHTML).toBeUndefined()
+})
+
+test('a log error shows the message, and Try again loads the log again', async () => {
+  const fetch = serve({ '/log/labels': [] })
+  const table = fetch.getMockImplementation()!
+  // The first read of the log fails. The second read, from Try again, gets the empty log.
+  let failed = false
+  fetch.mockImplementation((url: string) => {
+    if (!url.endsWith('/log?') || failed) return table(url)
+    failed = true
+    return Promise.resolve(new Response(JSON.stringify({ message: 'The database is busy.' }), { status: 500 }))
+  })
+  renderWithClient(<LogPage />)
+  expect((await screen.findByRole('alert')).textContent).toBe('Cannot load the log. The database is busy.')
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await screen.findByText('No requests yet.')
+  expect(screen.queryByRole('alert')).toBeNull()
 })

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleAlert, Plus, TriangleAlert } from 'lucide-react'
+import { Plus, TriangleAlert } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'react'
 import { request, type ApiError } from '../api'
 import type { CreatedKey, KeyRow as Key } from '../api-types'
 import { Dialog, type Close } from '../components/Dialog'
 import { Field } from '../components/Field'
+import { EmptyState, ListError, ListSkeleton, StatusLine, type Tone } from '../components/States'
 import { TableScroll } from '../components/TableScroll'
 import { Time } from '../components/Time'
 import { Alert } from '../components/ui/alert'
@@ -14,7 +15,6 @@ import { Card } from '../components/ui/card'
 import { FieldError } from '../components/ui/field'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
-import { Skeleton } from '../components/ui/skeleton'
 import { Table, TableCell, TableHead } from '../components/ui/table'
 import { cn } from '../lib/utils'
 import { useOnce } from '../useOnce'
@@ -65,8 +65,6 @@ export function KeysPage() {
     setRevoking(null)
     if (message) setResult(message)
   }
-  // Also after an error: "Try again" shows the skeleton until the answer.
-  const loading = !list.data && list.isFetching
   const create = <Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />Create key</Button>
   const revoke = (key: Key) => !key.revoked_at && (
     <Button variant="ghost" className="h-8 text-garnet hover:bg-garnet/10" aria-label={`Revoke ${key.name}`}
@@ -83,29 +81,15 @@ export function KeysPage() {
         </div>
         {create}
       </div>
-      <p role="status" className="my-3 min-h-5 text-sm">{result}</p>
-      {loading && (
-        <div className="grid gap-3 rounded-xl border p-3">
-          <p className="sr-only">Loading…</p>
-          {[1, 2, 3].map((row) => <Skeleton key={row} className="h-8" />)}
-        </div>
-      )}
-      {list.error && !loading && (
-        <Alert variant="destructive" className="items-center">
-          <CircleAlert aria-hidden="true" />
-          <p role="alert" className="my-0 flex-1">Cannot load the keys. {list.error.message}</p>
-          <Button variant="outline" className="text-foreground" onClick={() => list.refetch()}>Try again</Button>
-        </Alert>
-      )}
+      {/* A Try again also shows the skeleton until the answer, because the query is pending again. */}
+      <StatusLine tone={result ? 'ok' : undefined}>{result || (list.isPending && 'Loading the keys…')}</StatusLine>
+      {list.isPending && <ListSkeleton />}
+      <ListError what="keys" query={list} />
       {list.data?.length === 0 && (
-        <Card className="grid justify-items-center gap-2 py-12 text-center">
-          {/* A short note, not a section of the page, so it is not a heading. */}
-          <p className="my-0 text-base font-semibold">No API keys yet.</p>
-          <p className="mt-0 mb-2 text-muted-foreground">
-            Create a key to send requests to <code className="font-mono">/api/v1/</code>.
-          </p>
+        <EmptyState title="No API keys yet."
+          text={<>Create a key to send requests to <code className="font-mono">/api/v1/</code>.</>}>
           {create}
-        </Card>
+        </EmptyState>
       )}
       {!!list.data?.length && (
         <>
@@ -224,7 +208,7 @@ function CreateKey({ onClose }: { onClose: () => void }) {
 function NewKey({ value }: { value: string }) {
   const input = useRef<HTMLInputElement>(null)
   const command = useRef<HTMLElement>(null)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState<[string, Tone?]>([''])
   const curl = `curl '${location.origin}/api/v1/?api_key=${value}&url=https://example.com'`
   useEffect(() => {
     input.current?.focus()
@@ -233,14 +217,14 @@ function NewKey({ value }: { value: string }) {
   const copy = (text: string, what: 'key' | 'command') => async () => {
     try {
       await navigator.clipboard.writeText(text)
-      setStatus(what === 'key' ? 'Key copied.' : 'Command copied.')
+      setStatus([what === 'key' ? 'Key copied.' : 'Command copied.', 'ok'])
     } catch {
       // No clipboard, for example on plain http. The text stays selected for a manual copy.
       if (what === 'key') {
         input.current?.focus()
         input.current?.select()
       } else if (command.current) getSelection()?.selectAllChildren(command.current)
-      setStatus(`Copy failed. Select the ${what} and copy it.`)
+      setStatus([`Copy failed. Select the ${what} and copy it.`, 'error'])
     }
   }
   return (
@@ -256,7 +240,7 @@ function NewKey({ value }: { value: string }) {
           className="border-gold font-mono" />
         <Button variant="outline" className="h-10" onClick={copy(value, 'key')}>Copy key</Button>
       </div>
-      <p role="status" className="my-2 min-h-5 text-sm">{status}</p>
+      <StatusLine tone={status[1]} className="my-2">{status[0]}</StatusLine>
       <p className="mt-4 mb-2 text-sm font-medium">Test it in a terminal</p>
       <pre className="my-0 rounded-md border bg-muted p-3 font-mono text-xs"><code ref={command}>{curl}</code></pre>
       <Button variant="outline" className="mt-2" onClick={copy(curl, 'command')}>Copy command</Button>

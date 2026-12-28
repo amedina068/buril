@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { PRODUCT_NAME } from './brand'
 import { answers, renderWithClient } from './testing'
@@ -9,7 +9,7 @@ beforeEach(() => history.replaceState(null, '', '/keys'))
 test('the boot gate routes to setup while no owner exists', async () => {
   answers([200, { needs_setup: true }], [200, { needs_setup: true, token_ok: true }])
   renderWithClient(<App />)
-  expect(await screen.findByRole('heading', { name: 'Set up pyscrap' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: `Set up ${PRODUCT_NAME}` })).toBeTruthy()
   await waitFor(() => expect(location.pathname).toBe('/setup'))
 })
 
@@ -33,7 +33,7 @@ test('a visitor without a session goes to the login page', async () => {
   // The 401 clears the cache, so setup-status loads again.
   answers(READY, NO_SESSION, READY, NO_SESSION)
   renderWithClient(<App />)
-  expect(await screen.findByRole('heading', { name: 'Log in to pyscrap' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: `Log in to ${PRODUCT_NAME}` })).toBeTruthy()
   expect(location.pathname + location.search).toBe('/login?next=%2Fkeys')
   expect(screen.queryByRole('link', { name: 'Keys' })).toBeNull()
 })
@@ -50,10 +50,21 @@ test('a failed background refetch of setup-status keeps the shell', async () => 
   expect(screen.getByRole('link', { name: 'Keys' })).toBeTruthy()
 })
 
+test('a slow boot shows Loading after 300 ms only, so a fast boot does not blink', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => { /* The server does not answer. */ })))
+  renderWithClient(<App />)
+  expect(screen.queryByRole('status')).toBeNull()
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(screen.queryByRole('status')).toBeNull()
+  expect((await screen.findByRole('status')).textContent).toBe('Loading…')
+})
+
 test('a network failure shows a retry button', async () => {
   answers(null, READY, [204])
   renderWithClient(<App />)
-  expect((await screen.findByRole('alert')).textContent).toBe('Cannot reach the server.')
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe('Cannot reach the server.')
+  expect(alert.closest('[data-slot="alert"]')?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByRole('heading', { name: 'Keys' })).toBeTruthy()
 })
@@ -63,7 +74,7 @@ test('logout clears the query cache and goes to the login page', async () => {
   const { client } = renderWithClient(<App />)
   client.setQueryData(['keys'], [])
   fireEvent.click(await screen.findByRole('button', { name: 'Log out on all devices' }))
-  expect(await screen.findByRole('heading', { name: 'Log in to pyscrap' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: `Log in to ${PRODUCT_NAME}` })).toBeTruthy()
   expect(client.getQueryData(['keys'])).toBeUndefined()
 })
 

@@ -174,11 +174,12 @@ test('the list shows three skeleton rows while it loads', async () => {
   const fetch = answers()
   const release = hold(fetch, 200, [row])
   renderWithClient(<KeysPage />)
-  expect(screen.getByText('Loading…').className).toBe('sr-only')
+  expect(screen.getByRole('status').textContent).toBe('Loading the keys…')
   expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3)
   release()
   await screen.findByRole('region', { name: 'Keys' })
   expect(document.querySelector('[data-slot="skeleton"]')).toBeNull()
+  expect(screen.getByRole('status').textContent).toBe('')
 })
 
 test('a list error shows the message, and Try again loads the list again', async () => {

@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleAlert, LoaderCircle, Plus } from 'lucide-react'
+import { LoaderCircle, Plus } from 'lucide-react'
 import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { request, type ApiError } from '../api'
 import type { CheckResult as Check, ProxyRow as Proxy } from '../api-types'
 import { Dialog, type Close } from '../components/Dialog'
 import { Field } from '../components/Field'
+import { EmptyState, ListError, ListSkeleton, StatusLine, type Tone } from '../components/States'
 import { TableScroll } from '../components/TableScroll'
 import { Time } from '../components/Time'
-import { Alert } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
 import { Label } from '../components/ui/label'
 import { Switch } from '../components/ui/switch'
@@ -42,25 +42,25 @@ export function ProxiesPage() {
   const list = useQuery({ queryKey: ['proxies'], queryFn: () => request<Proxy[]>('/proxies') })
   const [editing, setEditing] = useState<Proxy | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Proxy | null>(null)
-  const [result, setResult] = useState('')
+  const [result, setResult] = useState<[string, Tone?]>([''])
   const once = useOnce()
   const check = useMutation<Check, ApiError, Proxy>({
     mutationFn: (proxy) => request<Check>(`/proxies/${proxy.id}/test`, { method: 'POST' }),
-    onMutate: (proxy) => setResult(`Testing ${proxy.label}…`),
+    onMutate: (proxy) => setResult([`Testing ${proxy.label}…`]),
     onSuccess: (r, proxy) => setResult(r.ok
-      ? `${proxy.label}: the test passed. Exit IP ${r.exit_ip}, ${r.latency_ms} ms.`
-      : `${proxy.label}: the test failed. ${r.reason}`),
-    onError: (error, proxy) => setResult(`${proxy.label}: the test failed. ${error.message}`),
+      ? [`${proxy.label}: the test passed. Exit IP ${r.exit_ip}, ${r.latency_ms} ms.`, 'ok']
+      : [`${proxy.label}: the test failed. ${r.reason}`, 'error']),
+    onError: (error, proxy) => setResult([`${proxy.label}: the test failed. ${error.message}`, 'error']),
     onSettled: () => client.invalidateQueries({ queryKey: ['proxies'] }),
   })
   const close: Close = (message) => {
     setEditing(null)
     setDeleting(null)
-    if (message) setResult(message)
+    if (message) setResult([message, 'ok'])
   }
   // A dialog clears the status line. Then a message that is the same as the last one is announced again.
   const open = (dialog: () => void) => {
-    setResult('')
+    setResult([''])
     dialog()
   }
   // The table and the phone cards show the same buttons. CSS shows one of the two.
@@ -92,25 +92,12 @@ export function ProxiesPage() {
         </div>
         <Button onClick={() => open(() => setEditing('new'))}><Plus aria-hidden="true" />Add proxy</Button>
       </div>
-      <p role="status">{result}</p>
-      {list.isPending && (
-        <div className="grid gap-2">
-          <span className="sr-only">Loading proxies…</span>
-          {[1, 2, 3].map((n) => <div key={n} className="h-11 animate-pulse rounded-md bg-muted" />)}
-        </div>
-      )}
-      {list.error && (
-        <Alert variant="destructive" className="items-center">
-          <CircleAlert aria-hidden="true" />
-          <p role="alert" className="my-0 flex-1">Cannot load the proxies. {list.error.message}</p>
-          <Button variant="outline" className="h-8 text-foreground" onClick={() => list.refetch()}>Try again</Button>
-        </Alert>
-      )}
+      <StatusLine tone={result[1]}>{result[0] || (list.isPending && 'Loading the proxies…')}</StatusLine>
+      {list.isPending && <ListSkeleton />}
+      <ListError what="proxies" query={list} />
       {list.data?.length === 0 && (
-        <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
-          No proxies yet. Requests go direct, and <code className="font-mono">premium_proxy</code> and{' '}
-          <code className="font-mono">country_code</code> have no effect.
-        </p>
+        <EmptyState title="No proxies yet." text={<>Requests go direct, and <code className="font-mono">premium_proxy</code>
+          {' '}and <code className="font-mono">country_code</code> have no effect.</>} />
       )}
       {!!list.data?.length && (
         <>
