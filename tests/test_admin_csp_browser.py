@@ -141,7 +141,7 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
             await login.get_by_label("Proxy URL").fill(
                 "http://user:example-pass@proxy.example.com:8080"
             )
-            await login.get_by_role("switch", name="Premium").check()
+            await login.get_by_role("checkbox", name="Premium proxy").check()
             await button("Add proxy", "Save").click()
             await login.get_by_role("button", name="Delete csp").click()
             # Delete the proxy, so that later scrapes go direct.

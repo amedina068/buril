@@ -92,9 +92,7 @@ export function KeysPage() {
       <ListError what="keys" query={list} />
       {list.data?.length === 0 && (
         <EmptyState title="No API keys yet."
-          text={<>Create a key to send requests to <code className="font-mono">/api/v1/</code>.</>}>
-          {create}
-        </EmptyState>
+          text={<>Create a key to send requests to <code className="font-mono">/api/v1/</code>.</>} />
       )}
       {!!list.data?.length && (
         <>
