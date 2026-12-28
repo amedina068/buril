@@ -1,4 +1,5 @@
 import asyncio
+import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
@@ -210,3 +211,23 @@ async def test_the_purge_deletes_old_rows_in_chunks_of_5000(database, frozen_clo
     await asyncio.wait_for(until(lambda: conn.execute(count).fetchone()[0] == 10), 5)
     await requestlog.stop()
     conn.close()
+
+
+async def test_a_purge_or_insert_failure_logs_one_redacted_line(database, monkeypatch, caplog):
+    async def broken(database, days):
+        raise RuntimeError("cannot open https://u:hunter2@example.com/\nmore text")
+
+    def bad_insert(conn, batch):
+        raise sqlite3.OperationalError("no row for https://u:hunter2@example.com/")
+
+    monkeypatch.setattr(requestlog, "purge", broken)
+    monkeypatch.setattr(requestlog, "_insert", bad_insert)
+    requestlog.start(database)
+    requestlog.put(row())
+    await requestlog.drain()
+    await requestlog.stop()
+    messages = [r.getMessage() for r in caplog.records if r.name == "pyscrap"]
+    assert "the request log purge failed: cannot open https://***@example.com/" in messages
+    assert "the request log lost one row: no row for https://***@example.com/" in messages
+    assert all(r.exc_info is None for r in caplog.records)
+    assert "hunter2" not in caplog.text

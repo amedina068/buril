@@ -59,8 +59,8 @@ class _Writer:
         while True:
             try:
                 await purge(self.database, settings().log_retention_days)
-            except Exception:
-                log.exception("the request log purge failed")
+            except Exception as exc:  # noqa: BLE001 - the loop logs the error and goes on
+                log.error("the request log purge failed: %s", _reason(exc))
             await asyncio.sleep(3600)
 
     async def _write_loop(self) -> None:
@@ -85,9 +85,14 @@ class _Writer:
         for row in batch:
             try:
                 await self.database.write(partial(_insert, batch=[row]))
-            except Exception:
+            except Exception as exc:  # noqa: BLE001 - one bad row loses only itself
                 self.dropped += 1
-                log.exception("the request log lost one row")
+                log.error("the request log lost one row: %s", _reason(exc))
+
+
+def _reason(exc: Exception) -> str:
+    """The first line of the error, redacted. A traceback can hold a secret."""
+    return redact((str(exc) or type(exc).__name__).splitlines()[0])
 
 
 def _insert(conn: sqlite3.Connection, batch: list[dict[str, Any]]) -> None:

@@ -36,22 +36,10 @@ if command -v npm >/dev/null; then
     echo "ci-local: web/src/api-types.ts is old. Run scripts/api-types.sh and commit the file." >&2
     exit 1
   fi
+  # The build prints the gzip sizes. It fails when a size is over the budget in web/budget.ts.
   (cd web && npm run lint && npm test && npm run build)
   # A known advisory in a runtime dependency stops the gate. Dev-only advisories do not.
   (cd web && npm audit --omit=dev)
-  # The admin JS must be less than 150 KB gzip in total.
-  node - <<'JS'
-const fs = require('node:fs')
-const zlib = require('node:zlib')
-const dir = 'src/pyscrap/static/assets'
-const files = fs.readdirSync(dir).filter((name) => name.endsWith('.js'))
-const bytes = files.reduce((sum, name) => sum + zlib.gzipSync(fs.readFileSync(`${dir}/${name}`)).length, 0)
-console.log(`ci-local: the admin JS is ${(bytes / 1024).toFixed(1)} KB gzip (limit 150 KB).`)
-if (bytes > 150 * 1024) {
-  console.error('ci-local: the admin JS is larger than 150 KB gzip.')
-  process.exit(1)
-}
-JS
 else
   missing npm web
 fi

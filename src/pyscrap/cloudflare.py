@@ -278,6 +278,7 @@ async def browse(
                 content=content,
                 content_type="text/html; charset=utf-8",
                 text=html,
+                transport="camoufox",
             )
         finally:
             await context.close()

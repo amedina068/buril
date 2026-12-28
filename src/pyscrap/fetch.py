@@ -8,7 +8,7 @@ import re
 import secrets
 import signal
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, cast
@@ -180,7 +180,7 @@ async def until[*Ts, T](
 @contextlib.asynccontextmanager
 async def slot(
     lock: asyncio.Lock | asyncio.Semaphore, deadline: float | None
-) -> AsyncIterator[None]:
+) -> AsyncGenerator[None]:
     """Hold `lock`. Wait for it only until `deadline`."""
     await until(deadline, lock.acquire)
     try:
@@ -253,6 +253,7 @@ class Result:
     text: str | None = None
     headers: dict[str, str] = field(default_factory=dict)
     initial_status: int = 0  # The status of the first answer of a redirect chain.
+    transport: str | None = None  # The browser that served the page. None: the picked transport.
 
     def __post_init__(self) -> None:
         self.initial_status = self.initial_status or self.status
@@ -476,6 +477,14 @@ def browser_processes() -> dict[str, list[Row]] | None:
     return groups
 
 
+def usage(groups: dict[str, list[Row]] | None, mark: str) -> dict[str, int | None]:
+    """The process count and the RSS bytes of `mark`. Both are None without /proc."""
+    if groups is None:
+        return {"processes": None, "rss_bytes": None}
+    rows = groups.get(mark, [])
+    return {"processes": len(rows), "rss_bytes": sum(row[2] for row in rows)}
+
+
 def _kill(rows: list[Row]) -> None:
     """Kill each process that still runs. A pid with another start time is another process."""
     for pid, start, _ in rows:
@@ -517,7 +526,7 @@ class Recycle:
     @contextlib.asynccontextmanager
     async def page(
         self, deadline: float, kind: str, get: Callable[[], Awaitable[Browser]]
-    ) -> AsyncIterator[Browser]:
+    ) -> AsyncGenerator[Browser]:
         """Lend the browser of `get` for one page. Wait for a launch only until `deadline`."""
         browser = await ready(deadline, kind, get)
         run = self.runs.get(browser)  # A test double of a browser has no run.
@@ -534,6 +543,18 @@ class Recycle:
                 run.open -= 1
                 if run.open == 0:
                     self.retire(browser) if run.due else self._idle(browser)
+
+    def report(self, groups: dict[str, list[Row]] | None) -> list[dict[str, object]]:
+        """Each browser: its state, its pages, its open pages and the use of its processes."""
+        return [
+            {
+                "state": "closing" if run.due else "open",
+                "pages": run.pages,
+                "in_flight": run.open,
+                **usage(groups, run.mark),
+            }
+            for run in self.runs.values()
+        ]
 
     def _idle(self, browser: Browser) -> None:
         if self.timer:

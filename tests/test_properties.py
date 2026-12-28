@@ -89,6 +89,12 @@ def test_redact_hides_the_secrets_of_a_url(name, value, password):
     # The param of a nested, percent-encoded URL is also hidden.
     nested = f"https://example.com/?next={quote(f'https://example.com/p?{name}={value}', safe='')}"
     assert value not in redact(nested)
+    # The password of a nested URL is also hidden, at each level of percent-encoding.
+    inner = f"https://user:{password}@example.com/"
+    for e in ("%", "%25", "%2525"):
+        inner = quote(inner, safe="")
+        hidden = f"https{e}3A{e}2F{e}2F***{e}40example.com{e}2F"
+        assert redact(f"https://example.com/?next={inner}") == f"https://example.com/?next={hidden}"
 
 
 @FAST

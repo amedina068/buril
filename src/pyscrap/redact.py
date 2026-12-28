@@ -15,6 +15,12 @@ _EQ = rf"=|{_ENC}3D"
 _PARAM = re.compile(rf"({_SEP})((?:(?!{_EQ}|{_SEP})\S)+)({_EQ})((?:(?!{_END})\S)*)", re.IGNORECASE)
 # Greedy up to the last @ before the path, like urlsplit, so a password with @ is hidden.
 _USERINFO = re.compile(r"(?<=://)[^/?#\s]+@")
+# The same in a nested URL with 1 to 3 encodings. Each separator has the encoding of its "://".
+# In verbose mode, a space ends a backreference: "\2 2F" is group 2, then "2F".
+_NESTED_USERINFO = re.compile(
+    r"((%(?:25){0,2})3A\2 2F\2 2F)((?:(?!\2(?:2F|3F|23))[^/?#&\s])+)(\2 40)",
+    re.IGNORECASE | re.VERBOSE,
+)
 
 
 def _param(match: re.Match[str]) -> str:
@@ -34,4 +40,5 @@ def redact(text: str | None) -> str | None:
     """Replace the userinfo and the values of secret query params with ***."""
     if text is None:
         return None
-    return _PARAM.sub(_param, _USERINFO.sub("***@", text))
+    text = _NESTED_USERINFO.sub(r"\1***\4", _USERINFO.sub("***@", text))
+    return _PARAM.sub(_param, text)

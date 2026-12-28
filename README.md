@@ -115,7 +115,7 @@ Add proxies on the Proxies page, with a country and a premium flag. pyscrap encr
 - With enabled proxies, `premium_proxy=true` selects a premium proxy, else a standard proxy. `country_code` selects the country. pyscrap uses the matches in turn.
 - If no proxy matches, pyscrap returns 400. It never falls back to a direct fetch, because that shows the IP of your server.
 
-A proxy URL must start with `http://` or `https://`. A user name needs a password of 8 or more characters. The URL must not have a path, a query, or a fragment. SOCKS proxies are not supported. `own_proxy` is not supported, so add your proxy to the pool.
+A proxy URL must start with `http://` or `https://`. A user name needs a password of 8 or more characters. If the user name or the password has an `@`, write it as `%40`. The URL must not have a path, a query, or a fragment. SOCKS proxies are not supported. `own_proxy` is not supported, so add your proxy to the pool.
 
 pyscrap checks that the target name resolves to a public address. Without a proxy, a filter in pyscrap connects the browsers only to the checked address. A proxy from the pool replaces this filter, and the proxy resolves the name again. Thus split-horizon DNS and DNS rebinding are not covered through a proxy. A proxy inside a private network voids the guard for the names that it resolves. Add only proxies that you trust and that cannot reach your private network.
 
@@ -161,6 +161,8 @@ Without `FORWARDED_ALLOW_IPS`, all clients have the IP of the reverse proxy. The
 
 Do not set `FORWARDED_ALLOW_IPS=*`. With `*`, any client can send a false `X-Forwarded-For` header and get around the login limit.
 
+`GET /health` answers `{"status": "ok"}` with no login. The image health check uses it. `GET /health?deep=1` needs the admin session cookie, else it returns 401. It shows the server memory and each browser: its state (`open` or `closing`), its pages since the launch, its open pages (`in_flight`), its process count and its RSS in bytes. Without `/proc`, the counts are `null`.
+
 ## Settings
 
 | Variable | Default | Effect |
@@ -189,6 +191,7 @@ Run each command in the container with `docker exec pyscrap pyscrap <command>`. 
 
 `serve` (the default), `install`, `status`, `doctor [--fix]`, `setup-url`, `owner:reset`, `key:create`, `key:list`, `key:revoke <id or prefix>`.
 
+- `status` also counts the browser processes on the machine and their memory (`browser_processes`, `browser_rss_mb`).
 - `install` prints a new setup URL while no owner exists. When an owner exists, it prints the login URL.
 - `key:create` needs a name of 1 to 100 characters. `--quota` and `--concurrency` take a whole number of 1 or more.
 - `key:revoke` takes the id or the 8-character prefix that `key:list` shows. It refuses a full key with the error code `full_key`, and revokes nothing.

@@ -174,6 +174,8 @@ async def _scrape(p: ScrapeParams, headers: dict[str, str], proxy: fetch.Proxy |
                 result = await cloudflare.browse(p.url, headers, deadline, **page_options)
     except (fetch.ForbiddenTarget, fetch.FetchError) as exc:
         return _fetch_failed(exc, p, host, timeout, transport)
+    # A plain fetch opens Camoufox for a challenge.
+    transport = result.transport or transport
 
     log.info(
         "host=%s js=%s status=%s bytes=%s %.1fs",
