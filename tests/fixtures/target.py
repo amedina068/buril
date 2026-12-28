@@ -39,7 +39,7 @@ BINARY = bytes(range(256))
 
 
 class TargetServer:
-    """Serves /html, /slow, /hold, /status/<n>, /binary, /redirect, /embed, and /challenge."""
+    """Serves /html, /slow, /hold, /stall, /status/<n>, /binary, /redirect, /embed, /challenge."""
 
     def __init__(self) -> None:
         self.hold = threading.Event()
@@ -75,6 +75,17 @@ class TargetServer:
                     # The test calls target.hold.set() to release the request.
                     server.hold.wait(timeout=30)
                     self._send(200, HTML, "text/html; charset=utf-8")
+                elif parts.path == "/stall":
+                    # The HTML stops before </body>, and the connection stays open.
+                    # The page loads a script from the URL in `src` first.
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.end_headers()
+                    src = html.escape(query.get("src", [""])[0])
+                    script = f'<script src="{src}"></script>'.encode() if src else b""
+                    self.wfile.write(script + HTML.split(b"</body>")[0])
+                    self.wfile.flush()
+                    server.hold.wait(timeout=30)
                 elif parts.path.startswith("/status/"):
                     code = int(parts.path.rsplit("/", 1)[1])
                     self._send(code, f"status {code}".encode(), "text/plain")

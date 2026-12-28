@@ -45,6 +45,7 @@ from .fetch import (
     encode_page,
     fetch_http,
     ms_left,
+    open_page,
     page_steps,
     slot,
     until,
@@ -252,9 +253,7 @@ async def browse(
             )
             cleared = False
             try:
-                response = await page.goto(
-                    url, wait_until="domcontentloaded", timeout=ms_left(deadline, CHALLENGE)
-                )
+                response = await open_page(page, url, deadline, CHALLENGE, "domcontentloaded")
                 await _wait_past_challenge(page, deadline)
                 cleared = True
                 if block_resources:
