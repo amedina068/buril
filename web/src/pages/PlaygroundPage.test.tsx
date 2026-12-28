@@ -35,15 +35,19 @@ test('one run at a time, the body stays text, and the curl line uses YOUR_API_KE
     body: BODY, truncated: true, binary: false })
   expect((await screen.findByText(BODY)).tagName).toBe('PRE')
   expect(document.querySelector('img')).toBeNull()
-  expect(screen.getByRole('status').textContent).toBe('200 OK in 1500 ms, cost 5')
+  expect(screen.getByRole('status').textContent).toBe('200 OK in 1.5 s, cost 5')
   expect(screen.getByText(/cut at 2 MB/)).toBeTruthy()
   fireEvent.click(screen.getByRole('tab', { name: 'Headers' }))
   expect(screen.getByText('spb-cost').nextSibling?.textContent).toBe('5')
   fireEvent.click(screen.getByRole('tab', { name: 'curl' }))
-  const curl = screen.getByText(/^curl -G/).textContent
-  expect(curl).toMatch(`curl -G '${location.origin}/api/v1/' --data-urlencode 'api_key=YOUR_API_KEY'`)
-  expect(curl).toMatch(`--data-urlencode 'extract_rules={"t": "it'\\''s"}'`)
-  expect(curl).toMatch(`--data-urlencode 'premium_proxy=true'`)
+  // Each argument is on its own line, and the lines do not wrap, so no line breaks inside a flag.
+  const curl = screen.getByText(/^curl -G/)
+  expect(curl.closest('pre')!.className).toMatch(/\bwhitespace-pre\b/)
+  const lines = curl.textContent.split('\n')
+  expect(lines.slice(0, 2)).toEqual([`curl -G '${location.origin}/api/v1/' \\`,
+    `  --data-urlencode 'api_key=YOUR_API_KEY' \\`])
+  expect(lines).toContain(`  --data-urlencode 'premium_proxy=true' \\`)
+  expect(lines.at(-1)).toBe(`  --data-urlencode 'extract_rules={"t": "it'\\''s"}'`)
   expectNoStyleElements()
 })
 
@@ -134,7 +138,7 @@ test('a return to the page during a run shows the run, blocks Run, and then show
   fireEvent.click(run)
   expect(fetch).toHaveBeenCalledTimes(1)
   finish({ status: 200, headers: {}, duration_ms: 4100, body: 'done', truncated: false, binary: false })
-  await waitFor(() => expect(screen.getByRole('status').textContent).toBe('200 OK in 4100 ms'))
+  await waitFor(() => expect(screen.getByRole('status').textContent).toBe('200 OK in 4.1 s'))
   expect(screen.getByText('done')).toBeTruthy()
   // A logout clears the query client. Then the old result does not show.
   act(() => client.clear())
@@ -163,6 +167,15 @@ test('a run after a run, three times in a row and after a page change, shows eac
   }
   expect(fetch).toHaveBeenCalledTimes(4)
   expect(sent(fetch, 2).url).toBe('https://example.com/other')
+})
+
+test('an empty body says that it is empty, and a long run shows seconds', async () => {
+  answers([200, { status: 404, headers: {}, duration_ms: 11270, body: '', truncated: false, binary: false }])
+  renderWithClient(<PlaygroundPage />)
+  type('URL', 'https://example.com/missing')
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+  await waitFor(() => expect(screen.getByRole('status').textContent).toBe('404 Not Found in 11.3 s'))
+  expect(screen.getByText('The body is empty.').tagName).toBe('P')
 })
 
 test('a finished run marks the cached log as stale', async () => {

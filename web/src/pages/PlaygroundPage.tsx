@@ -48,13 +48,19 @@ const PLAIN = { autoCapitalize: 'off', autoCorrect: 'off', autoComplete: 'off', 
 const PANEL = 'max-h-[30rem] overflow-auto p-4 font-mono text-[13px] leading-5'
 const TONE = ['text-jade', 'text-jade', 'text-amber', 'text-garnet', 'text-garnet']
 
-/** The same request as a curl command for /api/v1, with a placeholder for the key. */
+/**
+ * The same request as a curl command for /api/v1, with a placeholder for the key. Each param is on its own
+ * line, so a line cannot break inside a flag.
+ */
 function curl(params: Params) {
   const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
   const pairs = Object.entries({ api_key: 'YOUR_API_KEY', ...params })
-  return ['curl -G', quote(`${location.origin}/api/v1/`),
-    ...pairs.map(([name, value]) => `--data-urlencode ${quote(`${name}=${value}`)}`)].join(' ')
+  return [`curl -G ${quote(`${location.origin}/api/v1/`)}`,
+    ...pairs.map(([name, value]) => `  --data-urlencode ${quote(`${name}=${value}`)}`)].join(' \\\n')
 }
+
+/** A duration of 1000 ms or more is easier to read in seconds, for example "11.3 s". */
+const duration = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`)
 
 const running = (run: Run | null | undefined) => !!run && !run.result && !run.error
 
@@ -105,7 +111,7 @@ function statusText(run: Run | null | undefined, seconds: number) {
         <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
         {`${status} ${PHRASES[status] ?? ''}`.trim()}
       </span>
-      {` in ${duration_ms} ms${cost}${reason}`}
+      {` in ${duration(duration_ms)}${cost}${reason}`}
     </>
   )
 }
@@ -217,7 +223,9 @@ export function PlaygroundPage() {
           {result && (
             <section aria-label="Result">
               <TabsContent value="body" className={PANEL}>
-                {result.binary ? <p className="font-sans">{result.body}</p> : <pre>{result.body}</pre>}
+                {result.binary ? <p className="font-sans">{result.body}</p>
+                  : result.body ? <pre>{result.body}</pre>
+                    : <p className="font-sans text-muted-foreground">The body is empty.</p>}
                 {result.truncated && <p className="mt-4 font-sans text-muted-foreground">The body is cut at 2 MB.</p>}
               </TabsContent>
               <TabsContent value="headers" className={PANEL}>
@@ -229,7 +237,8 @@ export function PlaygroundPage() {
               </TabsContent>
               <TabsContent value="curl" className={PANEL}>
                 <p className="mb-4 font-sans text-muted-foreground">Run the same request with your key:</p>
-                <pre><code>{curl(run.params)}</code></pre>
+                {/* The lines do not wrap. The panel scrolls sideways for a long line. */}
+                <pre className="whitespace-pre"><code>{curl(run.params)}</code></pre>
               </TabsContent>
             </section>
           )}

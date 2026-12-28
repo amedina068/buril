@@ -377,3 +377,44 @@ async def test_long_names_keep_the_phone_page_and_its_dialogs_on_screen(built, l
             assert await prefix.evaluate(tops) == 1
         finally:
             await browser.close()
+
+
+async def test_local_times_with_a_long_zone_name_keep_the_phone_page_on_screen(built, live_server):
+    """A revoked key and the Log rows show a local time with its zone, for example "GMT+5:30"."""
+    name = "qa-key-" + "x" * 80
+    wide = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(executable_path=settings().chromium_path or None)
+        try:
+            context = await browser.new_context(
+                viewport={"width": 360, "height": 740},
+                is_mobile=True,
+                has_touch=True,
+                timezone_id="Asia/Kolkata",
+            )
+            page = await context.new_page()
+            await page.goto(f"{live_server}/setup?token={owner.new_token(settings().data_dir)}")
+            await page.get_by_label("Owner password").fill(PASSWORD)
+            await page.get_by_role("button", name="Save password").click()
+            await page.get_by_role("heading", name="Keys").wait_for()
+            await page.get_by_role("button", name="Create key").first.click()
+            await page.get_by_label("Name").fill(name)
+            await page.get_by_role("button", name="Create", exact=True).click()
+            await page.get_by_role("button", name="Done").click()
+            await page.get_by_role("button", name=f"Revoke {name}").click()
+            await page.get_by_role("alertdialog").get_by_role("button", name="Revoke key").click()
+            # The phone cards show. The hidden desktop table has the same time.
+            await page.locator("time:visible", has_text="GMT+5:30").wait_for()
+            assert await page.evaluate(wide) == 0
+
+            add_log_rows()
+            await page.goto(f"{live_server}/log")
+            await page.get_by_text("3 rows shown.").wait_for()
+            times = page.locator("time:visible", has_text="GMT+5:30")
+            assert await times.count() == 3
+            assert await page.evaluate(wide) == 0
+            # In a table cell, the time and its zone stay on one line.
+            tops = "(time) => new Set([...time.getClientRects()].map((box) => box.top)).size"
+            assert await times.first.evaluate(tops) == 1
+        finally:
+            await browser.close()
