@@ -13,6 +13,9 @@ from starlette.types import Receive, Scope, Send
 log = logging.getLogger("buril")
 STATIC_DIR = Path(__file__).parent / "static"
 API_PREFIXES = ("/api/", "/admin/api/")
+# The paths that web/src/App.tsx shows as a page. Another path gets index.html with 404,
+# and the app shows "Page not found". A test compares this set with App.tsx.
+APP_ROUTES = frozenset({"/", "/login", "/setup", "/keys", "/playground", "/proxies", "/log"})
 INDEX_HEADERS = {
     "Cache-Control": "no-cache",
     "X-Frame-Options": "DENY",
@@ -59,7 +62,8 @@ def mount(app: FastAPI) -> None:
             and not PurePosixPath(path).suffix
             and not (path.rstrip("/") + "/").startswith(API_PREFIXES)
         ):
-            await FileResponse(index, headers=INDEX_HEADERS)(scope, receive, send)
+            status = 200 if path in APP_ROUTES else 404
+            await FileResponse(index, status, INDEX_HEADERS)(scope, receive, send)
         else:
             await not_found(scope, receive, send)
 

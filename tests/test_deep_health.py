@@ -72,3 +72,13 @@ def test_status_counts_the_browser_processes_on_this_machine(database, monkeypat
     assert cli.main(["status", "--json"]) == 0
     data = json.loads(capsys.readouterr().out)["data"]
     assert (data["browser_processes"], data["browser_rss_mb"]) == (None, None)
+
+
+def test_the_deep_check_errors_have_the_admin_shape(owned):
+    response = owned.get("/health?deep=1")
+    assert response.status_code == 401
+    assert response.json() == {"message": "Log in first.", "field": ""}
+    response = owned.get("/health?deep=abc")
+    assert response.status_code == 422
+    assert response.json()["field"] == "deep"
+    assert set(response.json()) == {"message", "field"}

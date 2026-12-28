@@ -1,4 +1,6 @@
 import logging
+import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -27,16 +29,27 @@ def client(build):
         yield client
 
 
-@pytest.mark.parametrize("path", ["/", "/keys", "/log/123"])
-def test_app_paths_get_index_html_with_the_shell_headers(client, path):
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [("/", 200), ("/keys", 200), ("/no-such-page", 404), ("/docs", 404), ("/log/123", 404)],
+)
+def test_app_paths_get_index_html_with_the_shell_headers(client, path, status):
+    # The app shows "Page not found" for an unknown path. The status code agrees.
     response = client.get(path)
-    assert response.status_code == 200
+    assert response.status_code == status
     assert response.text == INDEX
     assert response.headers["cache-control"] == "no-cache"
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["content-security-policy"] == CSP
     assert response.headers["referrer-policy"] == "no-referrer"
     assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_the_server_knows_each_route_of_the_web_app():
+    # A new page in App.tsx must also go in APP_ROUTES, or the server answers 404 for it.
+    app_tsx = Path(__file__).parents[1] / "web" / "src" / "App.tsx"
+    web_routes = set(re.findall(r"'(/[a-z-]*)'", app_tsx.read_text()))
+    assert web_routes == static_files.APP_ROUTES
 
 
 def test_setup_page_keeps_no_store(client):

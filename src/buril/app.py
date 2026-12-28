@@ -125,7 +125,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             response = error_response(exc.status_code, str(exc.detail))
             response.headers.update(exc.headers or {})
             return response
-        if not request.url.path.startswith("/admin/"):
+        if not _admin_shape(request):
             return await http_exception_handler(request, exc)
         # A FastAPI HTTPException can hold a dict. The starlette type says str.
         detail: object = exc.detail
@@ -134,7 +134,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(RequestValidationError)
     async def admin_invalid(request: Request, exc: RequestValidationError) -> Response:
-        if not request.url.path.startswith("/admin/"):
+        if not _admin_shape(request):
             return await request_validation_exception_handler(request, exc)
         # Only the message and the field name. The pydantic input can hold a password.
         error = exc.errors()[0]
@@ -154,6 +154,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # After all the routers, because the app fallback serves the paths that no route matches.
     static_files.mount(app)
     return app
+
+
+def _admin_shape(request: Request) -> bool:
+    # The deep health check is an owner route, so its errors use the admin shape too.
+    return request.url.path.startswith("/admin/") or request.url.path == "/health"
 
 
 def _request_key(request: Request) -> str:
