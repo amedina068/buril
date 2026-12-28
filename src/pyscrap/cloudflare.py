@@ -146,6 +146,9 @@ def drop_proxy(proxy_id: int) -> None:
 # Camoufox claims the OS of the host, so the canvas, the math and the fonts agree.
 # The image keeps only the font groups of this OS (see the Dockerfile).
 CAMOUFOX_OS = "linux"
+# Cloudflare sends a browser in the UTC time zone to a manual check. A container is UTC
+# by default. Then Camoufox claims this zone, which has offset 0 in winter.
+UTC_STANDIN = "Europe/London"
 
 _browser: Browser | None = None
 _browser_lock = asyncio.Lock()
@@ -173,12 +176,15 @@ async def _get_browser() -> Browser:
                 prefs |= _egress.firefox_prefs()
             # camoufox does not annotate the parameters of AsyncCamoufox.
             mark = secrets.token_hex(8)
+            env = {**os.environ, fetch.MARK: mark}
+            if time.tzname == ("UTC", "UTC"):
+                env["TZ"] = UTC_STANDIN
             camoufox = AsyncCamoufox(  # type: ignore[no-untyped-call]
                 headless=True,
                 os=CAMOUFOX_OS,
                 humanize=True,
                 firefox_user_prefs=prefs,
-                env={**os.environ, fetch.MARK: mark},
+                env=env,
             )
             # With no persistent_context option, AsyncCamoufox launches a Browser.
             _browser = cast(Browser, await camoufox.__aenter__())
