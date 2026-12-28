@@ -60,6 +60,7 @@ A client of the ScrapingBee HTML API changes only the base URL and the key. The 
 | `return_page_markdown`, `screenshot`, `screenshot_full_page`, `screenshot_selector`, `js_scenario`, `json_response`, `session_id`, `own_proxy`, `stealth_proxy`, `ai_query`, `ai_extract_rules` | 400 when the value is not empty, `0`, `false`, `no` or `off` |
 | `device`, `window_width`, `window_height`, `block_ads`, `transparent_status_code`, `custom_google`, and any other param | Ignored. No error. The answer lists the param in `Spb-ignored-params`. |
 
+- buril sends each space in `url` as `%20`, as ScrapingBee does. A space in the host, a backslash, a tab, another white space character or a control character gives 400.
 - `wait` and `timeout` take ASCII digits only. buril ignores a value with other characters or with more than 9 digits.
 - A flag with no value or an empty value gets its default. A flag is false for `0`, `false`, `no` and `off`. Every other value counts as true, for example `render_js=maybe`.
 - An ignored param has no effect, so the page can differ from the ScrapingBee page. A target answer has the header `Spb-ignored-params`, for example `device,block_ads`, when the request has an ignored param. Each name is percent-encoded. The list stops at 1024 characters.

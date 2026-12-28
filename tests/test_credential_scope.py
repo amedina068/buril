@@ -271,3 +271,16 @@ def test_the_route_keeps_the_body_cap_and_the_deadline(target, monkeypatch):
     assert (big.status_code, slow.status_code) == (500, 500)
     assert big.json()["message"].endswith("the target sent more than 0 MB")
     assert slow.json()["message"] == "The target did not answer in 1.5 s"
+
+
+@pytest.mark.parametrize("render_js", MODES)
+def test_the_guard_and_the_cookie_see_the_encoded_url_of_a_space(target, render_js, guard_on):
+    url = f"{guard_on(target, 'site')}/html?q=a b"
+    response = scrape(url, render_js, {"Spb-Cookie": "a=b"})
+    assert response.status_code == 200
+    assert response.headers["spb-resolved-url"].endswith("/html?q=a%20b")
+    [page] = sent(target, "/html")
+    assert page["cookie"] == "a=b"
+    response = scrape(f"{guard_on(target, 'lan')}/html?q=a b", render_js)
+    assert response.status_code == 400
+    assert response.json() == {"message": "the host lan.localhost is not a public address"}
