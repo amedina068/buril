@@ -10,8 +10,8 @@ import { EmptyState, ListError, ListSkeleton, StatusLine, type Tone } from '../c
 import { TableScroll } from '../components/TableScroll'
 import { Time } from '../components/Time'
 import { Button } from '../components/ui/button'
+import { Checkbox } from '../components/ui/checkbox'
 import { Label } from '../components/ui/label'
-import { Switch } from '../components/ui/switch'
 import { Table, TableCell, TableHead } from '../components/ui/table'
 import { useOnce } from '../useOnce'
 
@@ -36,7 +36,7 @@ function values(proxy: Proxy): [string, ReactNode][] {
     ['Proxy', proxy.error ? <span className="text-garnet">{proxy.error}</span>
       : <span className="text-muted-foreground">{url(proxy.display)}</span>],
     ['Country', proxy.country?.toUpperCase() ?? 'Any'],
-    ['Premium', proxy.premium ? 'Yes' : 'No'],
+    ['Premium proxy', proxy.premium ? 'Yes' : 'No'],
     ['Enabled', <>{dot(proxy.enabled ? 'bg-jade' : 'bg-muted-foreground')}{proxy.enabled ? 'Yes' : 'No'}</>],
     ['Last check', proxy.last_check_at ? (
       <>
@@ -116,7 +116,7 @@ export function ProxiesPage() {
               <Table>
                 <thead>
                   <tr>
-                    {['Label', 'Proxy', 'Country', 'Premium', 'Enabled', 'Last check', 'Actions'].map(
+                    {['Label', 'Proxy', 'Country', 'Premium proxy', 'Enabled', 'Last check', 'Actions'].map(
                       (name) => <TableHead key={name}>{name}</TableHead>)}
                   </tr>
                 </thead>
@@ -189,14 +189,15 @@ function ProxyForm({ proxy, onClose }: { proxy: Proxy | null; onClose: Close }) 
     onChange: (event: { target: { value: string } }) =>
       setForm({ ...form, [name]: event.target.value }),
   })
+  // A check box, as in the Playground: the form saves on Save, so the control must not look instant.
   const toggle = (name: 'premium' | 'enabled', label: string, hint: string) => (
-    <div className="my-4 flex items-center justify-between gap-4 pointer-coarse:min-h-11">
-      <div>
-        <Label htmlFor={`proxy-${name}`}>{label}</Label>
-        <p id={`proxy-${name}-hint`} className="text-sm text-muted-foreground">{hint}</p>
-      </div>
-      <Switch id={`proxy-${name}`} checked={form[name]} aria-describedby={`proxy-${name}-hint`}
-        onChange={(event) => setForm({ ...form, [name]: event.target.checked })} />
+    <div className="my-4 grid gap-1">
+      <Label className="pointer-coarse:min-h-11">
+        <Checkbox id={`proxy-${name}`} checked={form[name]} aria-describedby={`proxy-${name}-hint`}
+          onChange={(event) => setForm({ ...form, [name]: event.target.checked })} />
+        {label}
+      </Label>
+      <p id={`proxy-${name}-hint`} className="text-sm text-muted-foreground">{hint}</p>
     </div>
   )
   const at = 'Write @ in the user name or password as %40.'
@@ -215,7 +216,7 @@ function ProxyForm({ proxy, onClose }: { proxy: Proxy | null; onClose: Close }) 
           hint={proxy ? `Leave this empty to keep the stored URL. ${at}` : at} {...field('url')} />
         <Field label="Country" hint="Two letters, for example us. Empty means any country."
           maxLength={2} {...field('country')} />
-        {toggle('premium', 'Premium', 'Use this proxy only for requests with premium_proxy=true.')}
+        {toggle('premium', 'Premium proxy', 'Use this proxy only for requests with premium_proxy=true.')}
         {proxy && toggle('enabled', 'Enabled', 'Requests can use this proxy.')}
         {save.error && !FIELDS.includes(save.error.field) && <p role="alert" className="text-garnet">{save.error.message}</p>}
         <div className="mt-6 flex justify-end gap-2">
