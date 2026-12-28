@@ -7,8 +7,7 @@ const row = { id: 1, name: 'ci <img src=x onerror=alert(1)>', prefix: 'psk_abcd'
   max_concurrency: null, created_at: '2026-12-01T10:00:00Z', revoked_at: null, last_used_at: null, used: 12 }
 const KEY = 'psk_abcdefghijklmnopqrstuvwxyz012345'
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
-// The header and the empty card both have "Create key". The header button comes first.
-const openCreate = async () => fireEvent.click((await screen.findAllByRole('button', { name: 'Create key' }))[0]!)
+const openCreate = async () => fireEvent.click(await screen.findByRole('button', { name: 'Create key' }))
 const escape = () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
 // Hold the next answer until the test releases it. Thus the request is busy for each click
 // of the test, also on a slow machine, and the test can see the busy button.
@@ -24,6 +23,14 @@ const hold = (fetch: ReturnType<typeof answers>, status: number, body: unknown) 
 afterEach(() => {
   vi.useRealTimers()
   Reflect.deleteProperty(navigator, 'clipboard')
+})
+
+test('the empty state has one Create key button, in the header, like Proxies', async () => {
+  answers([200, []])
+  renderWithClient(<KeysPage />)
+  const card = (await screen.findByText('No API keys yet.')).parentElement!
+  expect(screen.getAllByRole('button', { name: 'Create key' })).toHaveLength(1)
+  expect(within(card).queryByRole('button')).toBeNull()
 })
 
 test('create checks the fields, sends one request, and moves the focus to the field with the error', async () => {
