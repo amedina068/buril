@@ -50,6 +50,50 @@ def test_install_dry_run_prints_the_localhost_bind():
     assert "--shm-size=1g --cap-drop ALL --security-opt no-new-privileges" in result.stdout
 
 
+@pytest.mark.parametrize("name", ["docker-compose.yml", "docker-compose.image.yml"])
+def test_compose_keeps_the_volume_of_0_1(name):
+    """A new volume name gives an empty /data on docker compose up, so the name stays."""
+    text = (ROOT / name).read_text()
+    assert "      - pyscrap:/data" in text
+    assert text.endswith("volumes:\n  pyscrap:\n")
+
+
+def run_install(env: dict[str, str], *args: str) -> subprocess.CompletedProcess:
+    env = {"PATH": "/usr/bin:/bin", **env}
+    script, flags = ROOT / "install.sh", ["--non-interactive", *args]
+    return subprocess.run([script, *flags], capture_output=True, text=True, env=env, check=False)
+
+
+@pytest.mark.parametrize(
+    ("env", "image", "warning"),
+    [
+        ({}, "buril:latest", ""),
+        ({"PYSCRAP_VERSION": "0.1.1"}, "buril:0.1.1", "PYSCRAP_VERSION is an old name."),
+        ({"PYSCRAP_VERSION": "0.1.1", "BURIL_VERSION": "0.2.0"}, "buril:0.2.0", "no effect"),
+    ],
+)
+def test_install_reads_the_old_version_name_for_one_release(env, image, warning):
+    result = run_install(env, "--dry-run")
+    assert result.returncode == 0
+    assert "-v pyscrap:/data" in result.stdout
+    assert f"ghcr.io/amedina068/{image}" in result.stdout
+    assert warning in result.stderr
+    assert bool(warning) == ("PYSCRAP_VERSION" in result.stderr)
+
+
+def test_install_stops_when_the_container_of_0_1_exists(tmp_path):
+    """The old container holds the port. The fix keeps the volume."""
+    docker = tmp_path / "docker"
+    docker.write_text('#!/bin/sh\n[ "$1" = info ] || [ "$3" = pyscrap ]\n')
+    docker.chmod(0o755)
+
+    result = run_install({"PATH": f"{tmp_path}:/usr/bin:/bin"})
+
+    assert result.returncode == 1
+    assert "The container pyscrap of version 0.1 exists." in result.stderr
+    assert "docker stop -t 30 pyscrap && docker rm pyscrap" in result.stderr
+
+
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
 
 
