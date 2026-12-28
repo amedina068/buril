@@ -8,7 +8,7 @@ import os
 import pytest
 from playwright.async_api import ConsoleMessage, Locator, Page, async_playwright
 
-from pyscrap import owner, static_files
+from pyscrap import clock, db, owner, requestlog, static_files
 from pyscrap.config import settings
 
 pytestmark = pytest.mark.browser
@@ -20,6 +20,19 @@ window.violations = []
 document.addEventListener('securitypolicyviolation', (event) =>
   window.violations.push(`${event.violatedDirective} ${event.blockedURI}`))
 """
+
+
+def add_log_rows() -> None:
+    """Write an ok row, a blocked row and a timeout, so that the Log shows its table."""
+    row = dict.fromkeys(requestlog.COLUMNS, 0) | {"created_at": clock.iso(clock.now())}
+    row |= {"key_id": None, "key_label": "playground", "host": "example.com"}
+    row |= {"url": "https://example.com/", "transport": "http", "proxy_id": None}
+    row |= {"duration_ms": 1204}
+    states = [(200, "ok", None), (403, "challenge", "Blocked."), (0, "timeout", "Timed out.")]
+    rows = [row | {"status": code, "kind": kind, "error": error} for code, kind, error in states]
+    conn = db.connect(settings().db_path)
+    conn.executemany(requestlog.INSERT, [[r[c] for c in requestlog.COLUMNS] for r in rows])
+    conn.close()
 
 
 @pytest.fixture
@@ -71,7 +84,8 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
             await login.get_by_role("button", name="Log in").click()
             await login.get_by_role("heading", name="Keys").wait_for()
 
-            # Each page of the shell, the self-hosted fonts, and the theme group.
+            # Each page of the shell, the self-hosted fonts, and the theme group. The Log has rows.
+            add_log_rows()
             for name in ("Playground", "Proxies", "Log", "Keys"):
                 await login.get_by_role("link", name=name).click()
                 await login.get_by_role("heading", name=name).wait_for()
@@ -111,6 +125,10 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
             await login.get_by_role("status").get_by_text("only http and https").wait_for()
             fonts = "document.fonts.ready.then((set) => [...set].filter((f) => f.status === 'loaded').length)"
             assert await login.evaluate(fonts) == 3
+            # The dense Log table: the status dots, and an error that opens on a click.
+            await login.get_by_role("link", name="Log").click()
+            await login.get_by_text("3 rows shown.").wait_for()
+            await login.get_by_text("Timed out.").click()
             await login.locator("label", has_text="Dark").click()
             assert await login.evaluate("document.documentElement.dataset.theme") == "dark"
 
