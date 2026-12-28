@@ -4,7 +4,7 @@ All notable changes to this project are in this file. The format follows [Keep a
 
 ## [Unreleased]
 
-## [0.2.0] - Unreleased
+## [0.2.0] - 2026-12-28
 
 ### Upgrade from pyscrap
 
