@@ -108,14 +108,14 @@ function Shell({ path }: { path: string }) {
             <span className="max-sm:sr-only">Log out on all devices</span>
           </Button>
         </div>
-        {error && <p role="alert" className={FRAME}>{error}</p>}
+        {error && <p role="alert" className={`${FRAME} my-4 text-garnet`}>{error}</p>}
       </header>
       <main className={`${FRAME} flex-1 pt-10 pb-16`}>
         <Suspense>
           {page ? <page.Page /> : (
             <>
               <h1>Page not found</h1>
-              <p>This page does not exist. Go to <a href="/keys" onClick={follow}>Keys</a>.</p>
+              <p>This page does not exist. Go to <a href="/keys" className="underline underline-offset-2" onClick={follow}>Keys</a>.</p>
             </>
           )}
           <FocusHeading key={path} />

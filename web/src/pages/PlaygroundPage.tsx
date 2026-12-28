@@ -155,9 +155,9 @@ export function PlaygroundPage() {
   return (
     <>
       <h1>Playground</h1>
-      <p className="mt-0 mb-8 text-muted-foreground">Run one scrape with no API key. It does not count as usage.</p>
+      <p className="mb-8 text-muted-foreground">Run one scrape with no API key. It does not count as usage.</p>
       <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
-        <form onSubmit={submit} className="my-0 flex flex-col gap-5 rounded-xl border bg-card p-4 sm:p-6">
+        <form onSubmit={submit} className="flex flex-col gap-5 rounded-xl border bg-card p-4 sm:p-6">
           <Field>
             <Label htmlFor="play-url">URL</Label>
             <Input {...field('url')} type="text" inputMode="url" required />
@@ -217,19 +217,19 @@ export function PlaygroundPage() {
           {result && (
             <section aria-label="Result">
               <TabsContent value="body" className={PANEL}>
-                {result.binary ? <p className="my-0 font-sans">{result.body}</p> : <pre className="my-0">{result.body}</pre>}
-                {result.truncated && <p className="mb-0 font-sans text-muted-foreground">The body is cut at 2 MB.</p>}
+                {result.binary ? <p className="font-sans">{result.body}</p> : <pre>{result.body}</pre>}
+                {result.truncated && <p className="mt-4 font-sans text-muted-foreground">The body is cut at 2 MB.</p>}
               </TabsContent>
               <TabsContent value="headers" className={PANEL}>
-                <dl className="my-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1">
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1">
                   {Object.entries(result.headers).map(([name, value]) => (
-                    <Fragment key={name}><dt className="text-muted-foreground">{name}</dt><dd className="ms-0">{value}</dd></Fragment>
+                    <Fragment key={name}><dt className="text-muted-foreground">{name}</dt><dd>{value}</dd></Fragment>
                   ))}
                 </dl>
               </TabsContent>
               <TabsContent value="curl" className={PANEL}>
-                <p className="mt-0 font-sans text-muted-foreground">Run the same request with your key:</p>
-                <pre className="my-0"><code>{curl(run.params)}</code></pre>
+                <p className="mb-4 font-sans text-muted-foreground">Run the same request with your key:</p>
+                <pre><code>{curl(run.params)}</code></pre>
               </TabsContent>
             </section>
           )}

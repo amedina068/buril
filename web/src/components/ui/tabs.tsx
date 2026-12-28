@@ -21,7 +21,7 @@ export function TabsList({ className, ...props }: Omit<TabsPrimitive.List.Props,
 export function TabsTrigger({ className, ...props }: Omit<TabsPrimitive.Tab.Props, 'className'> & Class) {
   return (
     <TabsPrimitive.Tab data-slot="tabs-trigger"
-      className={cn('inline-flex h-7 cursor-pointer items-center rounded-md px-3 text-sm font-medium transition-colors duration-120 hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-xs pointer-coarse:h-10', className)}
+      className={cn('inline-flex h-7 cursor-pointer items-center rounded-md px-3 text-sm font-medium transition-colors duration-120 hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-xs pointer-coarse:h-11', className)}
       {...props} />
   )
 }

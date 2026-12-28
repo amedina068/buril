@@ -28,7 +28,10 @@ test('Load more follows next_before and appends the next page once', async () =>
   fireEvent.click(await screen.findByRole('button', { name: 'Load more' }, { timeout: 5000 }))
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull())
   const rows = screen.getAllByRole('row').slice(1) as HTMLTableRowElement[]
-  expect(rows.map((row) => row.cells[3]!.textContent)).toEqual(['200 OK', 'Timeout', 'Blocked', '404 Not Found'])
+  // The Status column is second, so a phone shows it with no sideways scroll.
+  expect(screen.getAllByRole('columnheader').map((th) => th.textContent))
+    .toEqual(['Time', 'Status', 'Key', 'Host', 'Duration', 'Error'])
+  expect(rows.map((row) => row.cells[1]!.textContent)).toEqual(['200 OK', 'Timeout', 'Blocked', '404 Not Found'])
   expect(rows[1]!.cells[5]!.textContent).toBe('Timed out <b>x</b>')
   expect(rows[0]!.querySelector('time')?.title).toBe('2026-12-14 09:30:00 UTC')
   // Keyboard, touch and screen reader users cannot open a tooltip, so the UTC time is also text.

@@ -44,7 +44,7 @@ export function LoginPage() {
         </Alert>
       )}
       <form
-        className="my-0 flex flex-col gap-6"
+        className="flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault()
           once(() => enter.mutateAsync())
@@ -60,7 +60,7 @@ export function LoginPage() {
         </Field>
         <Button type="submit" disabled={enter.isPending} className="h-10 w-full">Log in</Button>
       </form>
-      <p className="mt-8 mb-0 text-sm text-muted-foreground">
+      <p className="mt-8 text-sm text-muted-foreground">
         Forgot the password? Run <code className="font-mono text-foreground">{PRODUCT_NAME} owner:reset</code> on the server.
       </p>
     </AuthLayout>
@@ -74,7 +74,7 @@ export function AuthLayout({ title, intro, children }: { title: string; intro: s
       <div className="w-full max-w-sm">
         <Wordmark />
         <h1 className="mt-10 mb-2">{title}</h1>
-        <p className="mt-0 mb-8 text-muted-foreground">{intro}</p>
+        <p className="mb-8 text-muted-foreground">{intro}</p>
         {children}
       </div>
     </main>

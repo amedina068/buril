@@ -1,9 +1,10 @@
-"""The built admin app in Chromium with the real CSP: no violation and no console error.
+"""The built admin app in Chromium with the real CSP: no violation, no console error, no axe violation.
 
-Vite dev injects style elements and sends no CSP, so this test needs the production build.
+Vite dev injects style elements and sends no CSP, so these tests need the production build.
 """
 
 import os
+from pathlib import Path
 
 import pytest
 from playwright.async_api import ConsoleMessage, Locator, Page, async_playwright
@@ -20,6 +21,24 @@ window.violations = []
 document.addEventListener('securitypolicyviolation', (event) =>
   window.violations.push(`${event.violatedDirective} ${event.blockedURI}`))
 """
+# The npm package in web/. The init script runs through the DevTools protocol, so the CSP allows it.
+AXE = Path(__file__).parents[1] / "web/node_modules/axe-core/axe.min.js"
+AXE_RUN = """async () => {
+  await document.fonts.ready
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  const { violations } = await axe.run({ resultTypes: ['violations'] })
+  const wide = document.documentElement.scrollWidth > innerWidth ? ['the page scrolls sideways'] : []
+  const where = (v) => v.nodes.map((n) => `${n.target} ${n.any[0]?.message ?? ''}`).join(' | ')
+  return [...wide, ...violations.map((v) => `${v.id} ${where(v)}`)]
+}"""
+# The focused element, or the label of a hidden radio, must have an outline in forced-colors mode.
+# At the end of the tab order, the focus leaves the page. Then the body is the active element.
+NO_OUTLINE = """() => {
+  const focused = document.activeElement
+  const shown = focused.classList.contains('sr-only') ? focused.closest('label') : focused
+  const none = focused !== document.body && getComputedStyle(shown).outlineStyle === 'none'
+  return none ? focused.outerHTML.slice(0, 80) : null
+}"""
 
 
 def add_log_rows() -> None:
@@ -142,3 +161,124 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
             await browser.close()
     assert violations == []
     assert errors == []
+
+
+async def test_each_page_and_dialog_has_no_axe_violation(built, live_server, target):
+    """Light and dark theme, 1280 and 320 px. Set ADMIN_UI_SHOTS to a folder to keep screenshots."""
+    shots = os.environ.get("ADMIN_UI_SHOTS")
+    problems: list[str] = []
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(executable_path=settings().chromium_path or None)
+        try:
+            page = await (await browser.new_context()).new_page()
+            await page.add_init_script(path=AXE)
+
+            async def check(name: str) -> None:
+                for scheme in ("light", "dark"):
+                    # 1280 px is last, so the next steps click in the desktop layout.
+                    for width in (320, 1280):
+                        # No transition, so axe reads the final colors.
+                        await page.emulate_media(color_scheme=scheme, reduced_motion="reduce")
+                        await page.set_viewport_size({"width": width, "height": 800})
+                        found = await page.evaluate(AXE_RUN)
+                        problems.extend(f"{name} {scheme} {width}: {line}" for line in found)
+                        if shots:
+                            path = f"{shots}/{name}-{scheme}-{width}.png"
+                            await page.screenshot(path=path, full_page=True)
+
+            def button(name: str) -> Locator:
+                """A button of the open dialog."""
+                dialog = page.get_by_role("dialog").or_(page.get_by_role("alertdialog"))
+                return dialog.get_by_role("button", name=name, exact=True)
+
+            async def go(name: str) -> None:
+                await page.get_by_role("link", name=name).click()
+                await page.get_by_role("heading", name=name).wait_for()
+
+            await page.goto(live_server + "/setup?token=not-valid")
+            await page.get_by_role("alert").wait_for()
+            await check("setup-bad-link")
+            await page.goto(f"{live_server}/setup?token={owner.new_token(settings().data_dir)}")
+            await page.get_by_label("Owner password").fill("short")
+            await page.get_by_role("button", name="Save password").click()
+            await page.get_by_role("alert").wait_for()
+            await check("setup-error")
+            await page.get_by_label("Owner password").fill(PASSWORD)
+            await page.get_by_role("button", name="Save password").click()
+            await page.get_by_role("heading", name="Keys").wait_for()
+            await check("keys-empty")
+
+            await page.get_by_role("button", name="Create key").first.click()
+            await check("keys-create")
+            await page.get_by_label("Name").fill("a11y")
+            await page.get_by_role("button", name="Create", exact=True).click()
+            await button("Done").wait_for()
+            await check("keys-new-key")
+            await button("Done").click()
+            await check("keys")
+            await page.get_by_role("button", name="Revoke a11y").first.click()
+            await check("keys-revoke")
+            await button("Cancel").click()
+
+            await go("Proxies")
+            await check("proxies-empty")
+            await page.get_by_role("button", name="Add proxy").click()
+            await page.get_by_label("Label").fill("a11y")
+            await page.get_by_label("Proxy URL").fill("ftp://proxy.example.com")
+            await button("Save").click()
+            await page.get_by_role("dialog").get_by_role("alert").wait_for()
+            await check("proxies-add-error")
+            await page.get_by_label("Proxy URL").fill(
+                "http://user:example-pass@proxy.example.com:8080"
+            )
+            await button("Save").click()
+            await page.get_by_role("button", name="Edit a11y").first.click()
+            await check("proxies-edit")
+            await button("Cancel").click()
+            await check("proxies")
+            await page.get_by_role("button", name="Delete a11y").first.click()
+            await check("proxies-delete")
+            # Delete the proxy, so that the Playground run goes direct.
+            await button("Delete").click()
+            await page.get_by_text("No proxies yet.").wait_for()
+
+            await go("Playground")
+            await check("playground")
+            await page.get_by_label("URL", exact=True).fill(f"{target.url}/html")
+            await page.get_by_label("Render JavaScript").uncheck()
+            await page.get_by_role("button", name="Run").click()
+            await page.get_by_role("region", name="Result").get_by_text("Hello fixture").wait_for()
+            await check("playground-result")
+            await page.get_by_role("tab", name="Headers").click()
+            await check("playground-headers")
+            await page.get_by_label("URL", exact=True).fill("ftp://example.com")
+            await page.get_by_role("button", name="Run").click()
+            await page.get_by_role("status").get_by_text("only http and https").wait_for()
+            await check("playground-error")
+
+            add_log_rows()
+            await go("Log")
+            await page.get_by_text("Timed out.").wait_for()
+            await check("log")
+            # Each control on the Log page shows its focus in forced-colors mode.
+            await page.emulate_media(forced_colors="active")
+            for _ in range(24):
+                await page.keyboard.press("Tab")
+                if html := await page.evaluate(NO_OUTLINE):
+                    problems.append(f"no focus outline: {html}")
+            await page.emulate_media(forced_colors="none")
+
+            await page.get_by_label("Host").fill("nothing.example.com")
+            await page.get_by_role("button", name="Apply filters").click()
+            await page.get_by_text("No rows match these filters.").wait_for()
+            await check("log-no-match")
+
+            await page.goto(live_server + "/no-such-page")
+            await page.get_by_role("heading", name="Page not found").wait_for()
+            await check("not-found")
+            await page.get_by_role("button", name="Log out on all devices").click()
+            await page.get_by_role("button", name="Log in").wait_for()
+            await check("login")
+        finally:
+            await browser.close()
+    assert problems == []

@@ -68,48 +68,11 @@
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   /* The app moves the focus to a heading after a change of page. A heading is not a control. */
   [tabindex="-1"]:focus { outline: none; }
-
-  /* Compatibility for the old pages under preflight, until each page has its new design. */
-  h2 { @apply mt-6 mb-2 text-xl font-semibold; }
-  p, dl, pre, form, table { @apply my-4; }
-  dd { @apply ms-10; }
-  th, td { @apply border-b px-3 py-2 text-start; }
-  a:not([class]) { @apply underline underline-offset-2; }
-  :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { @apply rounded-md border border-input bg-card px-2.5 py-1.5; }
-  button:not([data-slot]) { @apply cursor-pointer rounded-md border border-input bg-card px-3 py-1.5 hover:bg-muted; }
-  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) [data-slot="field"] { @apply my-4; }
-  #root > main { @apply mx-auto max-w-5xl p-4 sm:p-6; }
 }
 
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-input,
-select,
-textarea {
-  box-sizing: border-box;
-  max-width: 100%;
-}
-
-textarea,
-[aria-modal] input:not([type="checkbox"], [type="radio"]) {
-  width: 100%;
-}
-
-[role="alert"] {
-  color: var(--garnet);
-}
-
-span[role="alert"] {
-  display: block;
-  margin-top: 0.25rem;
-}
-
-/* The form parts (data-slot) draw their own invalid state. */
-[aria-invalid="true"]:not([data-slot]) {
-  border: 2px solid var(--garnet);
 }
 
 /* A wide table scrolls in this box, and the page does not scroll sideways. A shade at a side of
@@ -136,79 +99,13 @@ td button {
   overflow-wrap: normal;
 }
 
-/* A form with one item on each line. The submit button does not move when an error shows. */
-.stack {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-.stack > * {
-  margin: 0;
-}
-
-.stack > input:not([type="checkbox"], [type="radio"]) {
-  width: 24rem;
-}
-
-/* A row of buttons with a gap, also when the buttons wrap. */
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-/* In a table row, the buttons stay on one line. The table scrolls instead. */
-td .actions {
-  flex-wrap: nowrap;
-}
-
-/* The buttons of a dialog sit at the end of its last line. */
-[aria-modal] .actions {
-  justify-content: flex-end;
-  margin-top: 1.5rem;
-}
-
-/* On a touch screen, each target is 44 px high, and the input text is 16 px. */
-@media (pointer: coarse) {
-  button,
-  select,
-  input:not([type="checkbox"], [type="radio"]) {
-    min-height: 44px;
-  }
-
-  button {
-    min-width: 44px;
-  }
-
-  label:has(> input[type="checkbox"]) {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 44px;
-  }
-
-  label:has(> input[type="checkbox"]) {
-    margin-inline-end: 1rem;
-  }
-
-  input[type="checkbox"] {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
-
-  td button {
-    margin-block: 0.25rem;
-  }
-}
-
+/* 0s, not 0.01ms: a short duration starts a transition of each property on each element. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

@@ -75,7 +75,7 @@ export function KeysPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="mb-1">Keys</h1>
-          <p className="my-0 text-muted-foreground">
+          <p className="text-muted-foreground">
             API keys for <code className="font-mono text-sm">/api/v1/</code>. You see a full key one time only.
           </p>
         </div>
@@ -115,16 +115,16 @@ export function KeysPage() {
               </Table>
             </TableScroll>
           </div>
-          <ul aria-label="Keys" className="my-0 grid list-none gap-3 p-0 sm:hidden">
+          <ul aria-label="Keys" className="grid gap-3 sm:hidden">
             {list.data.map((key) => (
               <li key={key.id}>
                 <Card className={cn('grid gap-3', key.revoked_at && 'text-muted-foreground')}>
-                  <h2 className="my-0 text-base">{key.name}</h2>
-                  <dl className="my-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+                  <h2 className="text-base font-semibold">{key.name}</h2>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                     {VALUES.map(([label, value]) => (
                       <Fragment key={label}>
                         <dt className="text-muted-foreground">{label}</dt>
-                        <dd className="ms-0">{value(key)}</dd>
+                        <dd>{value(key)}</dd>
                       </Fragment>
                     ))}
                   </dl>
@@ -189,7 +189,7 @@ function CreateKey({ onClose }: { onClose: () => void }) {
           <div className="mt-6 flex justify-end"><Button onClick={onClose}>Done</Button></div>
         </>
       ) : (
-        <form onSubmit={submit} className="my-0">
+        <form onSubmit={submit}>
           {field('name', 'Name')}
           {field('monthly_quota', 'Monthly quota')}
           {field('max_concurrency', 'Max concurrency')}
@@ -242,7 +242,7 @@ function NewKey({ value }: { value: string }) {
       </div>
       <StatusLine tone={status[1]} className="my-2">{status[0]}</StatusLine>
       <p className="mt-4 mb-2 text-sm font-medium">Test it in a terminal</p>
-      <pre className="my-0 rounded-md border bg-muted p-3 font-mono text-xs"><code ref={command}>{curl}</code></pre>
+      <pre className="rounded-md border bg-muted p-3 font-mono text-xs"><code ref={command}>{curl}</code></pre>
       <Button variant="outline" className="mt-2" onClick={copy(curl, 'command')}>Copy command</Button>
     </>
   )
@@ -262,7 +262,7 @@ function RevokeKey({ apiKey, onClose }: { apiKey: Key; onClose: Close }) {
   })
   return (
     <Dialog alert title="Revoke key" onClose={() => onClose()} initialFocus={cancel}>
-      <p className="my-0">Revoke {apiKey.name}? Clients that use this key get 401 at once. You cannot undo this.</p>
+      <p>Revoke {apiKey.name}? Clients that use this key get 401 at once. You cannot undo this.</p>
       {revoke.error && <FieldError className="mt-4">{revoke.error.message}</FieldError>}
       <div className={ACTIONS}>
         <Button variant="outline" ref={cancel} onClick={() => onClose()}>Cancel</Button>
