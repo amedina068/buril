@@ -5,10 +5,18 @@ import json
 import time
 from collections.abc import Generator
 from contextlib import contextmanager, suppress
-from typing import TypedDict
+from typing import Annotated, TypedDict
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    StrictBool,
+    ValidationError,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+    field_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from .. import clock, config, fetch, guard, keys, proxies
@@ -27,12 +35,24 @@ class CheckResult(TypedDict):
     reason: str | None
 
 
+def _flag(value: object, handler: ValidatorFunctionWrapHandler) -> bool:
+    # Only a JSON boolean. Lax mode turns "yes" and 1 into true.
+    try:
+        flag: bool = handler(value)
+    except ValidationError:
+        raise PydanticCustomError("flag", "Use true or false.") from None
+    return flag
+
+
+Flag = Annotated[StrictBool, WrapValidator(_flag)]
+
+
 class ProxyBody(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     label: str
-    url: str | None = None  # An edit with no url keeps the URL.
+    url: str | None = None
     country: str | None = None
-    premium: bool = False
+    premium: Flag = False
 
     @field_validator("label")
     @classmethod
@@ -47,16 +67,27 @@ class ProxyBody(BaseModel):
             raise PydanticCustomError("label", message)
         return label
 
+    @field_validator("url")
+    @classmethod
+    def _url(cls, url: str | None) -> str | None:
+        return url or None  # An empty URL on edit keeps the stored URL.
+
     @field_validator("country")
     @classmethod
     def _two_letters(cls, country: str | None) -> str | None:
-        if country is None or (len(country) == 2 and country.isascii() and country.isalpha()):
+        if not country:
+            return None  # Any country.
+        if len(country) == 2 and country.isascii() and country.isalpha():
             return country
         raise PydanticCustomError("country", "Use two letters, for example us.")
 
 
 class ProxyChange(ProxyBody):
-    enabled: bool = True
+    # PUT replaces the whole proxy, so each field is required. A null url keeps the URL.
+    url: str | None
+    country: str | None
+    premium: Flag
+    enabled: Flag
 
 
 def _missing(proxy_id: int) -> HTTPException:
