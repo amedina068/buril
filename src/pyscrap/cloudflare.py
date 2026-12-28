@@ -143,6 +143,10 @@ def drop_proxy(proxy_id: int) -> None:
 
 # --- Camoufox -------------------------------------------------------------------
 
+# Camoufox claims the OS of the host, so the canvas, the math and the fonts agree.
+# The image keeps only the font groups of this OS (see the Dockerfile).
+CAMOUFOX_OS = "linux"
+
 _browser: Browser | None = None
 _browser_lock = asyncio.Lock()
 _slots: asyncio.Semaphore | None = None
@@ -171,6 +175,7 @@ async def _get_browser() -> Browser:
             mark = secrets.token_hex(8)
             camoufox = AsyncCamoufox(  # type: ignore[no-untyped-call]
                 headless=True,
+                os=CAMOUFOX_OS,
                 humanize=True,
                 firefox_user_prefs=prefs,
                 env={**os.environ, fetch.MARK: mark},
