@@ -1,9 +1,19 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { CircleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { cn } from '@/lib/utils'
 import { request } from '../api'
 import type { LogPage as Page, LogRow as Row } from '../api-types'
 import { TableScroll } from '../components/TableScroll'
 import { Time } from '../components/Time'
+import { Alert } from '../components/ui/alert'
+import { Button } from '../components/ui/button'
+import { Checkbox } from '../components/ui/checkbox'
+import { Field, FieldDescription } from '../components/ui/field'
+import { Input } from '../components/ui/input'
+import { Label } from '../components/ui/label'
+import { NativeSelect } from '../components/ui/native-select'
+import { Skeleton } from '../components/ui/skeleton'
 
 type Filters = { label: string; host: string; errors: boolean }
 
@@ -12,8 +22,11 @@ const PHRASES: Record<number, string> = { 301: 'Moved Permanently', 302: 'Found'
   407: 'Proxy Authentication Required', 408: 'Request Timeout', 410: 'Gone',
   429: 'Too Many Requests', 500: 'Internal Server Error', 502: 'Bad Gateway',
   503: 'Service Unavailable', 504: 'Gateway Timeout' }
-const OK = 'light-dark(#116329, #3fb950)'
 const NONE: Filters = { label: '', host: '', errors: false }
+const COLUMNS = ['Time', 'Key', 'Host', 'Status', 'Duration', 'Error']
+// Dense rows: 36 px high, 13 px text, one line each. The table scrolls sideways in its box.
+const CELL = 'h-9 border-b px-3 py-1.5 whitespace-nowrap'
+const HEAD = 'h-10 border-b px-3 py-0 text-start text-xs font-medium tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase'
 
 /** A query string of the values that are not empty. */
 const search = (values: Record<string, string>) =>
@@ -84,79 +97,122 @@ export function LogPage() {
     document.getElementById('log-label')?.focus()
   }
   const filtered = !!(filters.label || filters.host || filters.errors)
-  const status = searching ? 'Searching older requests…'
+  const empty = rows?.length === 0 && !log.hasNextPage
+  const status = log.isPending ? 'Loading the log…'
+    : searching ? 'Searching older requests…'
     : !rows ? ''
     : rows.length ? `${rows.length} ${rows.length === 1 ? 'row' : 'rows'} shown.`
-    : filtered && !log.hasNextPage ? 'No rows match these filters.' : ''
+    : filtered && empty ? 'No rows match these filters.' : ''
+  // Skeleton rows hold the place of the first page, or of the next rows while the search goes on.
+  const waiting = log.isPending ? [1, 2, 3, 4, 5] : searching ? [1] : []
   return (
     <>
-      <h1>Log</h1>
-      <form className="stack" aria-label="Filters" onSubmit={(event) => {
-        event.preventDefault()
-        apply({ ...draft, host: draft.host.trim() })
-      }}>
-        <div>
-          <label htmlFor="log-label">Key</label>{' '}
-          {/* A long key name must not make the page wider than a phone screen. */}
-          <select id="log-label" value={draft.label} style={{ maxWidth: '16rem' }}
+      <h1 className="mb-2">Log</h1>
+      <p className="mt-0 mb-8 text-muted-foreground">One row for each request, newest first.</p>
+      <form className="my-0 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:flex lg:items-start" aria-label="Filters"
+        onSubmit={(event) => {
+          event.preventDefault()
+          apply({ ...draft, host: draft.host.trim() })
+        }}>
+        <Field className="lg:w-56">
+          <Label htmlFor="log-label">Key</Label>
+          <NativeSelect id="log-label" className="w-full" value={draft.label}
             onChange={(event) => change({ label: event.target.value })}>
             <option value="">All keys</option>
             {labels.data?.map((label) => <option key={label}>{label}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="log-host">Host</label>{' '}
-          <input id="log-host" value={draft.host} aria-describedby="log-host-hint" autoCapitalize="off"
+          </NativeSelect>
+        </Field>
+        <Field className="lg:w-80">
+          <Label htmlFor="log-host">Host</Label>
+          <Input id="log-host" value={draft.host} aria-describedby="log-host-hint" autoCapitalize="off"
             autoCorrect="off" spellCheck={false} onChange={(event) => change({ host: event.target.value })} />
-          <small id="log-host-hint" style={{ display: 'block' }}>A host name or a URL, for example example.com</small>
-        </div>
-        <label>
-          <input type="checkbox" checked={draft.errors} onChange={(event) => change({ errors: event.target.checked })} />
-          {' '}Errors only
-        </label>
-        <div className="actions">
-          <button type="submit">Apply filters</button>
-          <button type="button" onClick={clear}>Clear filters</button>
+          <FieldDescription id="log-host-hint">A host name or a URL, for example example.com</FieldDescription>
+        </Field>
+        <Label className="h-10 font-normal lg:mt-7 pointer-coarse:min-h-11">
+          <Checkbox checked={draft.errors} onChange={(event) => change({ errors: event.target.checked })} />
+          Errors only
+        </Label>
+        <div className="flex flex-wrap gap-2 lg:mt-7">
+          <Button type="submit" className="h-10">Apply filters</Button>
+          <Button type="button" variant="outline" className="h-10" onClick={clear}>Clear filters</Button>
         </div>
       </form>
-      {log.error && <p role="alert">{log.error.message}</p>}
-      <p role="status">{status}</p>
-      {rows?.length === 0 && !log.hasNextPage && (filtered
-        ? <p><button type="button" onClick={clear}>Clear filters</button></p>
-        : <p>No requests yet. Run a test in the Playground, or point your client at this URL:{' '}
-          <code>{location.origin}/api/v1/</code></p>)}
-      {!!rows?.length && (
-        <TableScroll label="Log rows">
-          <table>
+      {log.error && (
+        <Alert variant="destructive" role="alert" className="mt-6">
+          <CircleAlert aria-hidden="true" />
+          {log.error.message}
+        </Alert>
+      )}
+      <p role="status" className="mt-8 mb-3 min-h-5 text-sm text-muted-foreground">{status}</p>
+      {empty && (
+        <div className="rounded-xl border border-dashed px-6 py-10 text-center text-muted-foreground">
+          {filtered ? <Button variant="outline" className="h-10" onClick={clear}>Clear filters</Button> : (
+            <p className="my-0">No requests yet. Run a test in the Playground, or send a request to{' '}
+              <code className="font-mono text-foreground">{location.origin}/api/v1/</code>.</p>
+          )}
+        </div>
+      )}
+      {(!!rows?.length || !!waiting.length) && (
+        <TableScroll label="Log rows" className="rounded-xl border">
+          {/* The frame is a hairline, so the last row needs no line of its own. */}
+          <table className="my-0 w-full text-[13px] leading-5 [&_tbody>tr:last-child>td]:border-b-0">
             <thead>
               <tr>
-                {['Time', 'Key', 'Host', 'Status', 'Duration', 'Error'].map(
-                  (name) => <th key={name} scope="col">{name}</th>)}
+                {COLUMNS.map((name) => (
+                  <th key={name} scope="col" className={cn(HEAD, name === 'Duration' && 'text-end')}>{name}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td><Time iso={row.created_at} /></td>
-                  <td>{row.key_label}</td>
-                  <td>{row.host}</td>
-                  <td style={{ color: row.kind === 'ok' ? OK : 'var(--error)' }}>{statusLabel(row)}</td>
-                  <td>{row.duration_ms} ms</td>
-                  <td>{row.error}</td>
+              {rows?.map((row) => {
+                const ok = row.kind === 'ok'
+                return (
+                  <tr key={row.id} className="hover:bg-muted/60">
+                    <td className={CELL}><Time iso={row.created_at} /></td>
+                    <td className={CELL}>{row.key_label}</td>
+                    <td className={CELL}>{row.host}</td>
+                    <td className={cn(CELL, !ok && 'text-garnet')}>
+                      <span aria-hidden="true" className={cn('me-2 inline-block size-2 rounded-full', ok ? 'bg-jade' : 'bg-garnet')} />
+                      {statusLabel(row)}
+                    </td>
+                    <td className={cn(CELL, 'text-end')}>{row.duration_ms.toLocaleString()} ms</td>
+                    {/* The error takes the width that is left. */}
+                    <td className={cn(CELL, 'w-full max-w-0')}>
+                      {/* One line in the row. A click, a tap or Enter shows the full text. */}
+                      {row.error && (
+                        <details className="group">
+                          <summary className="block min-w-40 cursor-pointer truncate group-open:whitespace-normal [&::-webkit-details-marker]:hidden">
+                            {row.error}
+                          </summary>
+                        </details>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+              {waiting.map((n) => (
+                <tr key={`wait-${String(n)}`} aria-hidden="true">
+                  {COLUMNS.map((name) => <td key={name} className={CELL}><Skeleton className="h-3.5 min-w-12" /></td>)}
                 </tr>
               ))}
             </tbody>
           </table>
         </TableScroll>
       )}
-      {ended && <p ref={end} tabIndex={-1}>End of the log.</p>}
+      {ended && (
+        <p ref={end} tabIndex={-1} className="my-8 flex items-center gap-4 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+          End of the log.
+        </p>
+      )}
       {log.hasNextPage && (
-        <button type="button" disabled={isFetchingNextPage || searching} onClick={() => {
-          setPaged(true)
-          void fetchNextPage()
-        }}>
-          {searching ? 'Searching…' : isFetchingNextPage ? 'Loading…' : 'Load more'}
-        </button>
+        <div className="mt-6 flex justify-center">
+          <Button variant="outline" className="h-10" disabled={isFetchingNextPage || searching} onClick={() => {
+            setPaged(true)
+            void fetchNextPage()
+          }}>
+            {searching ? 'Searching…' : isFetchingNextPage ? 'Loading…' : 'Load more'}
+          </Button>
+        </div>
       )}
     </>
   )

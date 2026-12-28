@@ -93,10 +93,36 @@ test('an empty window goes on to the next page by itself and says that it search
   fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }))
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Searching older requests…'))
   expect(screen.queryByText(/No rows match/)).toBeNull()
-  expect(screen.getByRole('button', { name: 'Searching…' })).toHaveProperty('disabled', true)
+  // The button keeps the focus while it waits, so it uses aria-disabled.
+  expect(screen.getByRole('button', { name: 'Searching…' }).getAttribute('aria-disabled')).toBe('true')
+  expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
   release(new Response(JSON.stringify({ rows: [at(5, { status: 500, kind: 'target_error' })], next_before: null })))
   await screen.findByText('500 Internal Server Error')
   expect(screen.getByRole('status').textContent).toBe('1 row shown.')
   expect(screen.queryByText(/No rows match/)).toBeNull()
   expect(fetch.mock.calls.filter(([url]) => url.includes('before='))).toHaveLength(1)
+  expect(document.querySelector('[data-slot="skeleton"]')).toBeNull()
+})
+
+test('skeleton rows and a status line show while the first page loads', async () => {
+  let release: (reply: Response) => void = () => {}
+  const fetch = serve({ '/log/labels': [] })
+  const table = fetch.getMockImplementation()!
+  fetch.mockImplementation((url: string) => url.endsWith('/log?')
+    ? new Promise<Response>((resolve) => { release = resolve }) : table(url))
+  renderWithClient(<LogPage />)
+  expect(screen.getByRole('status').textContent).toBe('Loading the log…')
+  expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
+  expect(screen.queryByText(/No requests yet/)).toBeNull()
+  release(new Response(JSON.stringify({ rows: [at(1)], next_before: null })))
+  await waitFor(() => expect(screen.getByRole('status').textContent).toBe('1 row shown.'))
+  expect(document.querySelector('[data-slot="skeleton"]')).toBeNull()
+})
+
+test('the page sets no style attribute, which the CSP blocks in HTML', async () => {
+  serve({ '/log/labels': ['ci'],
+    '/log?': { rows: [at(2), at(1, { status: 502, kind: 'target_error', error: 'Bad gateway' })], next_before: 1 } })
+  const { container } = renderWithClient(<LogPage />)
+  await screen.findByText('502 Bad Gateway')
+  expect(container.querySelector('[style]')?.outerHTML).toBeUndefined()
 })
