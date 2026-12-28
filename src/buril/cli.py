@@ -27,7 +27,7 @@ from pydantic import ValidationError
 from pydantic_settings import SettingsError
 
 from . import clock, db, keyfile, keys, owner
-from .config import Settings, settings
+from .config import Settings, settings, variable
 
 
 class BadInput(Exception):
@@ -512,10 +512,10 @@ def setting_problems(exc: ValidationError | SettingsError) -> list[dict[str, str
     if isinstance(exc, SettingsError):
         # pydantic-settings parses only the list settings as JSON.
         field = re.search(r'field "(\w+)"', str(exc))
-        name = f"BURIL_{field[1].upper()}" if field else "A BURIL_ variable"
+        name = variable(field[1]) if field else "A BURIL_ variable"
         return [error("bad_setting", f'{name}: Use a JSON list, for example ["<key>"].', fix)]
     return [
-        error("bad_setting", f"BURIL_{str(item['loc'][0]).upper()}: {item['msg']}.", fix)
+        error("bad_setting", f"{variable(str(item['loc'][0]))}: {item['msg']}.", fix)
         for item in exc.errors()
     ]
 
