@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { request, type ApiError } from '../api'
 import type { PlaygroundResult as Result } from '../api-types'
 import { ErrorText } from '../components/ErrorText'
+import { PageHeader } from '../components/PageHeader'
 import { StatusLine } from '../components/States'
 import { Button } from '../components/ui/button'
 import { Checkbox } from '../components/ui/checkbox'
@@ -161,8 +162,7 @@ export function PlaygroundPage() {
   const hint = (name: string, text: string) => <FieldDescription id={`play-${name}-hint`}>{text}</FieldDescription>
   return (
     <>
-      <h1>Playground</h1>
-      <p className="mb-8 text-muted-foreground">Run one scrape with no API key. It does not count as usage.</p>
+      <PageHeader title="Playground" subtitle="Run one scrape with no API key. It does not count as usage." />
       <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
         <form onSubmit={submit} className="flex flex-col gap-5 rounded-xl border bg-card p-4 sm:p-6">
           <Field>

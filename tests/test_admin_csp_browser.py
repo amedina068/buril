@@ -520,3 +520,46 @@ async def test_a_session_that_ends_in_the_create_dialog_keeps_the_name(built, li
             await page.get_by_role("dialog", name="Your new key").wait_for()
         finally:
             await browser.close()
+
+
+# The page y of the title, the subtitle, the header action and the first block after the header.
+HEADER_TOPS = """async () => {
+  await document.fonts.ready
+  const main = document.querySelector('main')
+  const title = main.querySelector('h1')
+  const subtitle = title.nextElementSibling
+  let block = subtitle
+  while (block.parentElement !== main) block = block.parentElement
+  const top = (element) => element && element.getBoundingClientRect().top + scrollY
+  const tops = { title: top(title), subtitle: top(subtitle), content: top(block.nextElementSibling) }
+  return { ...tops, action: top(block.querySelector('button')), focused: document.activeElement === title }
+}"""
+
+
+async def test_each_page_has_the_same_header_layout(built, live_server):
+    """At 1440 x 900, the header parts and the content start at the same y on each page."""
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(executable_path=settings().chromium_path or None)
+        try:
+            page = await (
+                await browser.new_context(viewport={"width": 1440, "height": 900})
+            ).new_page()
+            await page.goto(f"{live_server}/setup?token={owner.new_token(settings().data_dir)}")
+            await page.get_by_label("Owner password").fill(PASSWORD)
+            await page.get_by_role("button", name="Save password").click()
+            await page.get_by_role("heading", name="Keys").wait_for()
+            tops = {}
+            for name in ("Proxies", "Playground", "Log", "Keys"):
+                await page.get_by_role("link", name=name).click()
+                await page.get_by_role("heading", name=name).wait_for()
+                tops[name] = await page.evaluate(HEADER_TOPS)
+        finally:
+            await browser.close()
+    # After a route change, the h1 has the focus.
+    assert all(top.pop("focused") for top in tops.values()), tops
+    actions = [tops[name].pop("action") for name in ("Keys", "Proxies")]
+    assert None not in actions, tops
+    assert abs(actions[0] - actions[1]) <= 1, tops
+    for part in ("title", "subtitle", "content"):
+        values = [top[part] for top in tops.values()]
+        assert max(values) - min(values) <= 1, (part, tops)

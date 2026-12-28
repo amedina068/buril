@@ -6,6 +6,7 @@ import type { CreatedKey, KeyRow as Key } from '../api-types'
 import { Dialog, type Close } from '../components/Dialog'
 import { ErrorText } from '../components/ErrorText'
 import { Field } from '../components/Field'
+import { PageHeader } from '../components/PageHeader'
 import { EmptyState, ListError, ListSkeleton, StatusLine, type Tone } from '../components/States'
 import { TableScroll } from '../components/TableScroll'
 import { Time } from '../components/Time'
@@ -78,17 +79,10 @@ export function KeysPage() {
   )
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="mb-1">Keys</h1>
-          <p className="text-muted-foreground">
-            API keys for <code className="font-mono text-sm">/api/v1/</code>. You see a full key one time only.
-          </p>
-        </div>
-        {create}
-      </div>
+      <PageHeader title="Keys" action={create}
+        subtitle={<>API keys for <code className="font-mono text-sm">/api/v1/</code>. You see a full key one time only.</>}
+        status={result || (list.isPending && 'Loading the keys…')} tone={result ? 'ok' : undefined} />
       {/* A Try again also shows the skeleton until the answer, because the query is pending again. */}
-      <StatusLine tone={result ? 'ok' : undefined} className="wrap-anywhere">{result || (list.isPending && 'Loading the keys…')}</StatusLine>
       {list.isPending && <ListSkeleton />}
       <ListError what="keys" query={list} />
       {list.data?.length === 0 && (

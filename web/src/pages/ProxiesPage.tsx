@@ -7,7 +7,8 @@ import type { CheckResult as Check, ProxyRow as Proxy } from '../api-types'
 import { Dialog, type Close } from '../components/Dialog'
 import { ErrorText } from '../components/ErrorText'
 import { Field } from '../components/Field'
-import { EmptyState, ListError, ListSkeleton, StatusLine, type Tone } from '../components/States'
+import { PageHeader } from '../components/PageHeader'
+import { EmptyState, ListError, ListSkeleton, type Tone } from '../components/States'
 import { TableScroll } from '../components/TableScroll'
 import { Time } from '../components/Time'
 import { Button } from '../components/ui/button'
@@ -96,16 +97,9 @@ export function ProxiesPage() {
   }
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="mb-2">Proxies</h1>
-          <p className="text-muted-foreground">
-            Requests use the enabled proxies of the pool. Test a proxy after you add it.
-          </p>
-        </div>
-        <Button onClick={() => open(() => setEditing('new'))}><Plus aria-hidden="true" />Add proxy</Button>
-      </div>
-      <StatusLine tone={result[1]} className="wrap-anywhere">{result[0] || (list.isPending && 'Loading the proxies…')}</StatusLine>
+      <PageHeader title="Proxies" subtitle="Requests use the enabled proxies of the pool. Test a proxy after you add it."
+        action={<Button onClick={() => open(() => setEditing('new'))}><Plus aria-hidden="true" />Add proxy</Button>}
+        status={result[0] || (list.isPending && 'Loading the proxies…')} tone={result[1]} />
       {list.isPending && <ListSkeleton />}
       <ListError what="proxies" query={list} />
       {list.data?.length === 0 && (
