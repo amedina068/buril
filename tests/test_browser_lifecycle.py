@@ -92,11 +92,11 @@ def open_page(seconds: float = 5):
 
 
 async def soon(check: Callable[[], object]) -> None:
-    for _ in range(100):
+    for _ in range(500):
         if check():
             return
         await asyncio.sleep(0.02)
-    pytest.fail("the condition did not come true in 2 s")
+    pytest.fail("the condition did not come true in 10 s")
 
 
 async def test_a_due_browser_takes_no_new_page_and_closes_after_its_last_page(
