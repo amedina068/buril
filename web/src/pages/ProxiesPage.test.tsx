@@ -83,6 +83,19 @@ test('add warns, sends one request, shows a 422 at the field, and announces the 
   expect(screen.getByRole('status').textContent).toBe(`Proxy ${row.label} added.`)
 })
 
+test('a session that ends in the add dialog keeps the label and the URL', async () => {
+  answers([200, []], [401, { message: 'Log in first.', field: '' }])
+  renderPage()
+  fireEvent.click(await screen.findByRole('button', { name: 'Add proxy' }))
+  fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Home' } })
+  fireEvent.change(screen.getByLabelText('Proxy URL'), { target: { value: 'http://proxy.example.com:8080' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect((await screen.findByRole('alert')).textContent)
+    .toBe('Your session ended. Log in again in a new tab, then select Save again.')
+  expect([screen.getByLabelText<HTMLInputElement>('Label').value, screen.getByLabelText<HTMLInputElement>('Proxy URL').value])
+    .toEqual(['Home', 'http://proxy.example.com:8080'])
+})
+
 test('a 400 at the URL shows under it, and edit keeps the stored URL', async () => {
   const fetch = answers([200, [row]], [400, { message: 'The scheme must be http or https.', field: 'url' }],
     [200, row], [200, [row]])

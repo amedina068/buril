@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { ApiError, login, queryClient, request, setupStatus } from './api'
+import { ApiError, login, logout, queryClient, request, setupStatus } from './api'
 import { answers } from './testing'
 import { safeNext } from './useRoute'
 
@@ -25,6 +25,21 @@ test('a 401 in a known session says that the session ended', async () => {
   queryClient.setQueryData(['session'], true)
   await expect(request('/keys')).rejects.toMatchObject({ status: 401 })
   expect(location.pathname + location.search).toBe('/login?next=%2Fkeys%3Fpage%3D2&reason=expired')
+})
+
+test.each(['POST', 'PUT', 'PATCH', 'DELETE'])('a %s 401 keeps the page and its data, so a form keeps its values', async (method) => {
+  answers([401, { message: 'Log in first.', field: '' }])
+  queryClient.setQueryData(['session'], true)
+  queryClient.setQueryData(['keys'], ['cached key'])
+  await expect(request('/keys', { method })).rejects.toMatchObject({ status: 401 })
+  expect(location.pathname + location.search).toBe('/keys?page=2')
+  expect(queryClient.getQueryData(['keys'])).toEqual(['cached key'])
+})
+
+test('a 401 from Log out still goes to the login page', async () => {
+  answers([401, { message: 'Log in first.', field: '' }])
+  await expect(logout()).rejects.toMatchObject({ status: 401 })
+  expect(location.pathname).toBe('/login')
 })
 
 test('a login 401 shows its message and does not redirect', async () => {

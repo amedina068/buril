@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode, type SubmitEvent
 import { request, type ApiError } from '../api'
 import type { CreatedKey, KeyRow as Key } from '../api-types'
 import { Dialog, type Close } from '../components/Dialog'
+import { ErrorText } from '../components/ErrorText'
 import { Field } from '../components/Field'
 import { EmptyState, ListError, ListSkeleton, StatusLine, type Tone } from '../components/States'
 import { TableScroll } from '../components/TableScroll'
@@ -147,7 +148,7 @@ export function KeysPage() {
 function CreateKey({ onClose }: { onClose: () => void }) {
   const client = useQueryClient()
   const [form, setForm] = useState<Form>({ name: '', monthly_quota: '', max_concurrency: '' })
-  const [error, setError] = useState<{ field: string; message: string } | null>(null)
+  const [error, setError] = useState<{ field: string; message: string; status?: number } | null>(null)
   const once = useOnce()
   const create = useMutation<CreatedKey, ApiError, object>({
     mutationFn: (body) => request('/keys', { method: 'POST', body }),
@@ -155,21 +156,21 @@ function CreateKey({ onClose }: { onClose: () => void }) {
     onSuccess: () => client.invalidateQueries({ queryKey: ['keys'] }),
   })
   // The focus goes to the field with the error, else it stays on Create.
-  const fail = (field: string, message: string) => {
-    setError({ field, message })
-    document.getElementById(`key-${field}`)?.focus()
+  const fail = (failed: { field: string; message: string; status?: number }) => {
+    setError(failed)
+    document.getElementById(`key-${failed.field}`)?.focus()
   }
   const submit = (event: SubmitEvent) => {
     event.preventDefault()
     const numbers = ['monthly_quota', 'max_concurrency'] as const
     const bad = numbers.find((name) => form[name] && !/^[1-9]\d*$/.test(form[name]))
-    if (bad) return fail(bad, POSITIVE)
+    if (bad) return fail({ field: bad, message: POSITIVE })
     const number = (value: string) => (value ? Number(value) : null)
     const body = { name: form.name.trim(), monthly_quota: number(form.monthly_quota),
       max_concurrency: number(form.max_concurrency) }
     once(() => {
       setError(null)
-      return create.mutateAsync(body).catch((failed: ApiError) => fail(failed.field, failed.message))
+      return create.mutateAsync(body).catch(fail)
     })
   }
   const field = (name: keyof Form, label: string) => {
@@ -196,7 +197,7 @@ function CreateKey({ onClose }: { onClose: () => void }) {
           {field('name', 'Name')}
           {field('monthly_quota', 'Monthly quota')}
           {field('max_concurrency', 'Max concurrency')}
-          {error && !(error.field in form) && <FieldError>{error.message}</FieldError>}
+          {error && !(error.field in form) && <FieldError><ErrorText error={error} action="Create" /></FieldError>}
           <div className={ACTIONS}>
             <Button variant="outline" disabled={create.isPending} onClick={onClose}>Cancel</Button>
             <Button type="submit" disabled={create.isPending}>{create.isPending ? 'Creating…' : 'Create'}</Button>
@@ -266,7 +267,7 @@ function RevokeKey({ apiKey, onClose }: { apiKey: Key; onClose: Close }) {
   return (
     <Dialog alert title="Revoke key" onClose={() => onClose()} initialFocus={cancel}>
       <p className="wrap-anywhere">Revoke {apiKey.name}? Clients that use this key get 401 at once. You cannot undo this.</p>
-      {revoke.error && <FieldError className="mt-4">{revoke.error.message}</FieldError>}
+      {revoke.error && <FieldError className="mt-4"><ErrorText error={revoke.error} action="Revoke key" /></FieldError>}
       <div className={ACTIONS}>
         <Button variant="outline" ref={cancel} onClick={() => onClose()}>Cancel</Button>
         <Button className="bg-garnet text-background hover:bg-garnet/85" disabled={revoke.isPending}

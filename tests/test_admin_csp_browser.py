@@ -418,3 +418,39 @@ async def test_local_times_with_a_long_zone_name_keep_the_phone_page_on_screen(b
             assert await times.first.evaluate(tops) == 1
         finally:
             await browser.close()
+
+
+async def test_a_session_that_ends_in_the_create_dialog_keeps_the_name(built, live_server):
+    """The cookies go, Create keeps the dialog and links to the login, and Create works after it."""
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(executable_path=settings().chromium_path or None)
+        try:
+            context = await browser.new_context()
+            page = await context.new_page()
+            await page.goto(f"{live_server}/setup?token={owner.new_token(settings().data_dir)}")
+            await page.get_by_label("Owner password").fill(PASSWORD)
+            await page.get_by_role("button", name="Save password").click()
+            await page.get_by_role("heading", name="Keys").wait_for()
+            await page.get_by_role("button", name="Create key").first.click()
+            await page.get_by_label("Name").fill("expiry-key")
+            await context.clear_cookies()
+            await page.get_by_role("button", name="Create", exact=True).click()
+            alert = page.get_by_role("dialog").get_by_role("alert")
+            await alert.get_by_text("Your session ended.").wait_for()
+            assert await alert.inner_text() == (
+                "Your session ended. Log in again in a new tab, then select Create again."
+            )
+            assert await page.get_by_label("Name").input_value() == "expiry-key"
+            assert page.url == f"{live_server}/keys"
+            # The link opens the login page in a second page. The two pages share the new cookie.
+            async with context.expect_page() as opened:
+                await alert.get_by_role("link", name="Log in again in a new tab").click()
+            login = await opened.value
+            await login.get_by_label("Password").fill(PASSWORD)
+            await login.get_by_role("button", name="Log in").click()
+            await login.get_by_role("heading", name="Keys").wait_for()
+            await page.bring_to_front()
+            await page.get_by_role("button", name="Create", exact=True).click()
+            await page.get_by_role("dialog", name="Your new key").wait_for()
+        finally:
+            await browser.close()
