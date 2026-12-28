@@ -1,15 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+import { CircleAlert, Plus, TriangleAlert } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'react'
 import { request, type ApiError } from '../api'
 import type { CreatedKey, KeyRow as Key } from '../api-types'
 import { Dialog, type Close } from '../components/Dialog'
 import { Field } from '../components/Field'
 import { TableScroll } from '../components/TableScroll'
 import { Time } from '../components/Time'
+import { Alert } from '../components/ui/alert'
+import { Badge } from '../components/ui/badge'
+import { Button } from '../components/ui/button'
+import { Card } from '../components/ui/card'
+import { FieldError } from '../components/ui/field'
+import { Input } from '../components/ui/input'
+import { Label } from '../components/ui/label'
+import { Skeleton } from '../components/ui/skeleton'
+import { Table, TableCell, TableHead } from '../components/ui/table'
+import { cn } from '../lib/utils'
 import { useOnce } from '../useOnce'
 
 type Form = { name: string; monthly_quota: string; max_concurrency: string }
 
+const ACTIONS = 'mt-6 flex flex-wrap justify-end gap-2'
 const POSITIVE = 'Use a whole number above 0, or leave it empty.'
 const HINTS: Partial<Record<keyof Form, string>> = {
   monthly_quota: 'The number of API calls in one UTC month. Leave it empty for no limit.',
@@ -18,12 +30,31 @@ const HINTS: Partial<Record<keyof Form, string>> = {
 
 /** The usage of a key starts again at 0 on the first day of the next UTC month. */
 function state(key: Key) {
-  if (key.revoked_at) return <>Revoked <Time iso={key.revoked_at} /></>
-  if (key.monthly_quota === null || key.used < key.monthly_quota) return 'Active'
+  if (key.revoked_at) return <><Badge>Revoked</Badge> <Time iso={key.revoked_at} /></>
+  if (key.monthly_quota === null || key.used < key.monthly_quota) return <Badge variant="jade">Active</Badge>
   const now = new Date()
   const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
-  return `Quota reached. Resets on ${reset.toISOString().slice(0, 10)} (UTC).`
+  return (
+    <>
+      <Badge variant="amber">Quota reached</Badge>{' '}
+      <span className="text-muted-foreground">Resets on {reset.toISOString().slice(0, 10)} (UTC).</span>
+    </>
+  )
 }
+
+// The values of a key: in the table from 640 px, in a card on a phone.
+const VALUES: [string, (key: Key) => ReactNode][] = [
+  ['Prefix', (key) => <code className="font-mono">{key.prefix}…</code>],
+  ['Used this month', (key) => (
+    <>
+      {key.used.toLocaleString()}
+      {key.monthly_quota !== null && <span className="text-muted-foreground"> of {key.monthly_quota.toLocaleString()}</span>}
+    </>
+  )],
+  ['Concurrency', (key) => key.max_concurrency ?? 'No limit'],
+  ['Last used', (key) => (key.last_used_at ? <Time iso={key.last_used_at} /> : 'Never')],
+  ['State', state],
+]
 
 export function KeysPage() {
   const list = useQuery({ queryKey: ['keys'], queryFn: () => request<Key[]>('/keys') })
@@ -34,45 +65,91 @@ export function KeysPage() {
     setRevoking(null)
     if (message) setResult(message)
   }
+  // Also after an error: "Try again" shows the skeleton until the answer.
+  const loading = !list.data && list.isFetching
+  const create = <Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />Create key</Button>
+  const revoke = (key: Key) => !key.revoked_at && (
+    <Button variant="ghost" className="h-8 text-garnet hover:bg-garnet/10" aria-label={`Revoke ${key.name}`}
+      onClick={() => setRevoking(key)}>Revoke</Button>
+  )
   return (
     <>
-      <h1>Keys</h1>
-      <button type="button" onClick={() => setCreating(true)}>Create key</button>
-      <p role="status">{result}</p>
-      {list.error && <p role="alert">{list.error.message}</p>}
-      {list.data?.length === 0 && <p>No API keys yet. Create one to start scraping.</p>}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="mb-1">Keys</h1>
+          <p className="my-0 text-muted-foreground">
+            API keys for <code className="font-mono text-sm">/api/v1/</code>. You see a full key one time only.
+          </p>
+        </div>
+        {create}
+      </div>
+      <p role="status" className="my-3 min-h-5 text-sm">{result}</p>
+      {loading && (
+        <div className="grid gap-3 rounded-xl border p-3">
+          <p className="sr-only">Loading…</p>
+          {[1, 2, 3].map((row) => <Skeleton key={row} className="h-8" />)}
+        </div>
+      )}
+      {list.error && !loading && (
+        <Alert variant="destructive" className="items-center">
+          <CircleAlert aria-hidden="true" />
+          <p role="alert" className="my-0 flex-1">Cannot load the keys. {list.error.message}</p>
+          <Button variant="outline" className="text-foreground" onClick={() => list.refetch()}>Try again</Button>
+        </Alert>
+      )}
+      {list.data?.length === 0 && (
+        <Card className="grid justify-items-center gap-2 py-12 text-center">
+          {/* A short note, not a section of the page, so it is not a heading. */}
+          <p className="my-0 text-base font-semibold">No API keys yet.</p>
+          <p className="mt-0 mb-2 text-muted-foreground">
+            Create a key to send requests to <code className="font-mono">/api/v1/</code>.
+          </p>
+          {create}
+        </Card>
+      )}
       {!!list.data?.length && (
-        <TableScroll label="Keys">
-          <table>
-            <thead>
-              <tr>
-                {['Name', 'Prefix', 'Used this month', 'Concurrency', 'Last used', 'State', 'Actions'].map(
-                  (name) => <th key={name} scope="col">{name}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.map((key) => (
-                <tr key={key.id}>
-                  <th scope="row">{key.name}</th>
-                  <td><code>{key.prefix}…</code></td>
-                  <td>
-                    {key.used.toLocaleString()}
-                    {key.monthly_quota && ` of ${key.monthly_quota.toLocaleString()}`}
-                  </td>
-                  <td>{key.max_concurrency ?? 'No limit'}</td>
-                  <td>{key.last_used_at ? <Time iso={key.last_used_at} /> : 'Never'}</td>
-                  <td>{state(key)}</td>
-                  <td>
-                    {!key.revoked_at && (
-                      <button type="button" aria-label={`Revoke ${key.name}`}
-                        onClick={() => setRevoking(key)}>Revoke</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroll>
+        <>
+          {/* The covers of the scroll box take the card color. */}
+          <div className="hidden rounded-xl border bg-card [--background:var(--card)] *:rounded-[11px] sm:block">
+            <TableScroll label="Keys">
+              <Table>
+                <thead>
+                  <tr>
+                    {['Name', ...VALUES.map(([label]) => label)].map((label) => <TableHead key={label}>{label}</TableHead>)}
+                    <TableHead><span className="sr-only">Actions</span></TableHead>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.data.map((key) => (
+                    <tr key={key.id} className={key.revoked_at ? 'text-muted-foreground' : undefined}>
+                      <TableHead scope="row">{key.name}</TableHead>
+                      {VALUES.map(([label, value]) => <TableCell key={label}>{value(key)}</TableCell>)}
+                      <TableCell className="text-end">{revoke(key)}</TableCell>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </TableScroll>
+          </div>
+          <ul aria-label="Keys" className="my-0 grid list-none gap-3 p-0 sm:hidden">
+            {list.data.map((key) => (
+              <li key={key.id}>
+                <Card className={cn('grid gap-3', key.revoked_at && 'text-muted-foreground')}>
+                  <h2 className="my-0 text-base">{key.name}</h2>
+                  <dl className="my-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+                    {VALUES.map(([label, value]) => (
+                      <Fragment key={label}>
+                        <dt className="text-muted-foreground">{label}</dt>
+                        <dd className="ms-0">{value(key)}</dd>
+                      </Fragment>
+                    ))}
+                  </dl>
+                  {!key.revoked_at && <div className="-mb-2 flex justify-end">{revoke(key)}</div>}
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {creating && <CreateKey onClose={() => setCreating(false)} />}
       {revoking && <RevokeKey apiKey={revoking} onClose={closeRevoke} />}
@@ -119,27 +196,23 @@ function CreateKey({ onClose }: { onClose: () => void }) {
   }
   // The app shows the key one time only, so Escape does not close it. Only Done closes it.
   // A close during the request would lose the key, so Cancel and Escape wait for the answer.
-  const cancel = create.data || create.isPending ? () => { /* Wait. */ } : onClose
   return (
-    <Dialog title={create.data ? 'Your new key' : 'Create key'} onClose={cancel}>
+    <Dialog title={create.data ? 'Your new key' : 'Create key'} onClose={onClose}
+      dismissible={!create.data && !create.isPending}>
       {create.data ? (
         <>
           <NewKey value={create.data.key} />
-          <button type="button" onClick={onClose}>Done</button>
+          <div className="mt-6 flex justify-end"><Button onClick={onClose}>Done</Button></div>
         </>
       ) : (
-        <form onSubmit={submit}>
+        <form onSubmit={submit} className="my-0">
           {field('name', 'Name')}
           {field('monthly_quota', 'Monthly quota')}
           {field('max_concurrency', 'Max concurrency')}
-          {error && !(error.field in form) && <p role="alert">{error.message}</p>}
-          <div className="actions">
-            <button type="submit" aria-disabled={create.isPending || undefined}>
-              {create.isPending ? 'Creating…' : 'Create'}
-            </button>
-            <button type="button" aria-disabled={create.isPending || undefined} onClick={cancel}>
-              Cancel
-            </button>
+          {error && !(error.field in form) && <FieldError>{error.message}</FieldError>}
+          <div className={ACTIONS}>
+            <Button variant="outline" disabled={create.isPending} onClick={onClose}>Cancel</Button>
+            <Button type="submit" disabled={create.isPending}>{create.isPending ? 'Creating…' : 'Create'}</Button>
           </div>
         </form>
       )}
@@ -160,7 +233,7 @@ function NewKey({ value }: { value: string }) {
   const copy = (text: string, what: 'key' | 'command') => async () => {
     try {
       await navigator.clipboard.writeText(text)
-      setStatus(what === 'key' ? 'Copied' : 'Command copied')
+      setStatus(what === 'key' ? 'Key copied.' : 'Command copied.')
     } catch {
       // No clipboard, for example on plain http. The text stays selected for a manual copy.
       if (what === 'key') {
@@ -172,14 +245,21 @@ function NewKey({ value }: { value: string }) {
   }
   return (
     <>
-      <p>You cannot see this key again. Copy it now.</p>
-      <label htmlFor="new-key">API key</label>{' '}
-      <input id="new-key" ref={input} readOnly value={value} autoComplete="off" spellCheck={false} />{' '}
-      <button type="button" onClick={copy(value, 'key')}>Copy</button>
-      <p role="status">{status}</p>
-      <p>Test it in a terminal:</p>
-      <pre><code ref={command}>{curl}</code></pre>
-      <p><button type="button" onClick={copy(curl, 'command')}>Copy command</button></p>
+      <Alert className="mb-6">
+        <TriangleAlert aria-hidden="true" className="text-gold-ink" />
+        Copy this key now. You cannot see it again.
+      </Alert>
+      <Label htmlFor="new-key" className="mb-2">API key</Label>
+      {/* The brass edge marks the one thing on this page that the owner must keep. */}
+      <div className="flex gap-2">
+        <Input id="new-key" ref={input} readOnly value={value} autoComplete="off" spellCheck={false}
+          className="border-gold font-mono" />
+        <Button variant="outline" className="h-10" onClick={copy(value, 'key')}>Copy key</Button>
+      </div>
+      <p role="status" className="my-2 min-h-5 text-sm">{status}</p>
+      <p className="mt-4 mb-2 text-sm font-medium">Test it in a terminal</p>
+      <pre className="my-0 rounded-md border bg-muted p-3 font-mono text-xs"><code ref={command}>{curl}</code></pre>
+      <Button variant="outline" className="mt-2" onClick={copy(curl, 'command')}>Copy command</Button>
     </>
   )
 }
@@ -197,15 +277,15 @@ function RevokeKey({ apiKey, onClose }: { apiKey: Key; onClose: Close }) {
     },
   })
   return (
-    <Dialog title="Revoke key" onClose={() => onClose()} initialFocus={cancel}>
-      <p>Revoke {apiKey.name}? Clients that use this key get 401 at once.</p>
-      {revoke.error && <p role="alert">{revoke.error.message}</p>}
-      <div className="actions">
-        <button type="button" aria-disabled={revoke.isPending || undefined}
+    <Dialog alert title="Revoke key" onClose={() => onClose()} initialFocus={cancel}>
+      <p className="my-0">Revoke {apiKey.name}? Clients that use this key get 401 at once. You cannot undo this.</p>
+      {revoke.error && <FieldError className="mt-4">{revoke.error.message}</FieldError>}
+      <div className={ACTIONS}>
+        <Button variant="outline" ref={cancel} onClick={() => onClose()}>Cancel</Button>
+        <Button className="bg-garnet text-background hover:bg-garnet/85" disabled={revoke.isPending}
           onClick={() => once(() => revoke.mutateAsync())}>
-          {revoke.isPending ? 'Revoking…' : 'Revoke'}
-        </button>
-        <button type="button" ref={cancel} onClick={() => onClose()}>Cancel</button>
+          {revoke.isPending ? 'Revoking…' : 'Revoke key'}
+        </Button>
       </div>
     </Dialog>
   )

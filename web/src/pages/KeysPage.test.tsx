@@ -7,11 +7,19 @@ const row = { id: 1, name: 'ci <img src=x onerror=alert(1)>', prefix: 'psk_abcd'
   max_concurrency: null, created_at: '2026-12-01T10:00:00Z', revoked_at: null, last_used_at: null, used: 12 }
 const KEY = 'psk_abcdefghijklmnopqrstuvwxyz012345'
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+// The header and the empty card both have "Create key". The header button comes first.
+const openCreate = async () => fireEvent.click((await screen.findAllByRole('button', { name: 'Create key' }))[0]!)
 const escape = () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-// A slow answer, as on a network, so the test can see the busy button.
-const slow = (fetch: ReturnType<typeof answers>, status: number, body: unknown) =>
-  fetch.mockImplementationOnce(() => new Promise((done) =>
-    setTimeout(() => done(new Response(JSON.stringify(body), { status })), 50)))
+// Hold the next answer until the test releases it. Thus the request is busy for each click
+// of the test, also on a slow machine, and the test can see the busy button.
+const hold = (fetch: ReturnType<typeof answers>, status: number, body: unknown) => {
+  let release = () => { /* The promise sets it at once. */ }
+  const answer = new Promise<Response>((done) => {
+    release = () => done(new Response(JSON.stringify(body), { status }))
+  })
+  fetch.mockImplementationOnce(() => answer)
+  return release
+}
 
 afterEach(() => {
   vi.useRealTimers()
@@ -20,10 +28,10 @@ afterEach(() => {
 
 test('create checks the fields, sends one request, and moves the focus to the field with the error', async () => {
   const fetch = answers([200, []])
-  slow(fetch, 422, { message: 'Type a name.', field: 'name' })
+  const release = hold(fetch, 422, { message: 'Type a name.', field: 'name' })
   renderWithClient(<KeysPage />)
-  await screen.findByText('No API keys yet. Create one to start scraping.')
-  fireEvent.click(screen.getByRole('button', { name: 'Create key' }))
+  await screen.findByText('Create a key to send requests to', { exact: false })
+  await openCreate()
   const name = screen.getByLabelText('Name')
   expect(name.getAttribute('maxlength')).toBe('100')
   for (const label of ['Monthly quota', 'Max concurrency']) {
@@ -46,6 +54,7 @@ test('create checks the fields, sends one request, and moves the focus to the fi
   await waitFor(() => expect(create.textContent).toBe('Creating…'))
   expect([create.getAttribute('aria-disabled'), document.activeElement]).toEqual(['true', create])
   fireEvent.click(create)
+  release()
   await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'))
   expect(document.activeElement).toBe(name)
   expect(name.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id)
@@ -57,7 +66,7 @@ test('create checks the fields, sends one request, and moves the focus to the fi
 test('the new key shows one time, selected, Escape keeps it, and the key and the command copy', async () => {
   const fetch = answers([200, []], [201, { ...row, key: KEY }], [200, [row]])
   renderWithClient(<KeysPage />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Create key' }))
+  await openCreate()
   type('Name', 'ci')
   fireEvent.click(screen.getByRole('button', { name: 'Create' }))
   const key = (await screen.findByLabelText<HTMLInputElement>('API key'))
@@ -66,22 +75,22 @@ test('the new key shows one time, selected, Escape keeps it, and the key and the
   expect(key.hasAttribute('size')).toBe(false)
   expect(document.activeElement).toBe(key)
   escape()
-  expect(screen.getByRole('dialog', { name: 'Your new key' }).textContent).toMatch('You cannot see this key again.')
+  expect(screen.getByRole('dialog', { name: 'Your new key' }).textContent).toMatch('Copy this key now. You cannot see it again.')
   const command = `curl '${location.origin}/api/v1/?api_key=${KEY}&url=https://example.com'`
   expect(screen.getByText(/^curl/).textContent).toBe(command)
-  expect(screen.getByText('Test it in a terminal:')).not.toBeNull()
+  expect(screen.getByText('Test it in a terminal')).not.toBeNull()
   const status = within(screen.getByRole('dialog')).getByRole('status')
-  fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Copy key' }))
   await waitFor(() => expect(status.textContent).toBe('Copy failed. Select the key and copy it.'))
   fireEvent.click(screen.getByRole('button', { name: 'Copy command' }))
   await waitFor(() => expect(status.textContent).toBe('Copy failed. Select the command and copy it.'))
   expect(document.getSelection()?.toString()).toBe(command)
   const writeText = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-  fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
-  await waitFor(() => expect(status.textContent).toBe('Copied'))
+  fireEvent.click(screen.getByRole('button', { name: 'Copy key' }))
+  await waitFor(() => expect(status.textContent).toBe('Key copied.'))
   fireEvent.click(screen.getByRole('button', { name: 'Copy command' }))
-  await waitFor(() => expect(status.textContent).toBe('Command copied'))
+  await waitFor(() => expect(status.textContent).toBe('Command copied.'))
   expect(writeText.mock.calls).toEqual([[KEY], [command]])
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -90,7 +99,7 @@ test('the new key shows one time, selected, Escape keeps it, and the key and the
 test('the create dialog closes on Escape before the key shows', async () => {
   answers([200, []])
   renderWithClient(<KeysPage />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Create key' }))
+  await openCreate()
   escape()
   expect(screen.queryByRole('dialog')).toBeNull()
 })
@@ -112,30 +121,32 @@ test('the list scrolls in its own box and shows usage, the quota state and the r
   expect(document.querySelector('img')).toBeNull()
   const fullRow = screen.getByRole('row', { name: /^full/ })
   expect(fullRow.textContent).toMatch('3 of 3')
-  expect(fullRow.textContent).toMatch('Quota reached. Resets on 2027-01-01 (UTC).')
+  expect(fullRow.textContent).toMatch('Quota reached Resets on 2027-01-01 (UTC).')
   expect(screen.getByRole('row', { name: /^ci/ }).textContent).toMatch('Active')
 })
 
 test('revoke needs a confirm, sends one request, announces the result and moves the focus', async () => {
   const fetch = answers([200, [row]], [204])
-  slow(fetch, 200, [{ ...row, revoked_at: '2026-12-05T10:00:00Z' }])
+  const release = hold(fetch, 200, [{ ...row, revoked_at: '2026-12-05T10:00:00Z' }])
   renderWithClient(<main><KeysPage /></main>)
-  const trigger = await screen.findByRole('button', { name: `Revoke ${row.name}` })
+  const table = await screen.findByRole('region', { name: 'Keys' })
+  const trigger = within(table).getByRole('button', { name: `Revoke ${row.name}` })
   trigger.focus() // As a real click does. The Dialog returns the focus to its trigger.
   fireEvent.click(trigger)
-  const dialog = screen.getByRole('dialog', { name: 'Revoke key' })
-  expect(dialog.textContent).toMatch(`Revoke ${row.name}? Clients that use this key get 401 at once.`)
+  const dialog = screen.getByRole('alertdialog', { name: 'Revoke key' })
+  expect(dialog.textContent).toMatch(`Revoke ${row.name}? Clients that use this key get 401 at once. You cannot undo this.`)
   expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }))
   expect(fetch).toHaveBeenCalledTimes(1)
-  const revoke = within(dialog).getByRole('button', { name: 'Revoke' })
+  const revoke = within(dialog).getByRole('button', { name: 'Revoke key' })
   revoke.focus()
   fireEvent.click(revoke)
   fireEvent.click(revoke)
   await waitFor(() => expect(revoke.textContent).toBe('Revoking…'))
   expect([revoke.getAttribute('aria-disabled'), document.activeElement]).toEqual(['true', revoke])
   fireEvent.click(revoke)
+  release()
   // The dialog hides the page from queries by role. It closes after the list refresh.
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
   expect(screen.queryByRole('button', { name: /^Revoke/ })).toBeNull()
   expect(screen.getByRole('status').textContent).toBe(`Key ${row.name} revoked.`)
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Keys' }))
@@ -145,9 +156,9 @@ test('revoke needs a confirm, sends one request, announces the result and moves 
 
 test('Cancel and Escape do not close the dialog while the key is in creation', async () => {
   const fetch = answers([200, []])
-  slow(fetch, 201, { ...row, key: KEY })
+  const release = hold(fetch, 201, { ...row, key: KEY })
   renderWithClient(<KeysPage />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Create key' }))
+  await openCreate()
   type('Name', 'ci')
   fireEvent.click(screen.getByRole('button', { name: 'Create' }))
   await screen.findByRole('button', { name: 'Creating…' })
@@ -155,5 +166,40 @@ test('Cancel and Escape do not close the dialog while the key is in creation', a
   expect(cancel.getAttribute('aria-disabled')).toBe('true')
   fireEvent.click(cancel)
   escape()
+  release()
   expect((await screen.findByLabelText<HTMLInputElement>('API key')).value).toBe(KEY)
+})
+
+test('the list shows three skeleton rows while it loads', async () => {
+  const fetch = answers()
+  const release = hold(fetch, 200, [row])
+  renderWithClient(<KeysPage />)
+  expect(screen.getByText('Loading…').className).toBe('sr-only')
+  expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3)
+  release()
+  await screen.findByRole('region', { name: 'Keys' })
+  expect(document.querySelector('[data-slot="skeleton"]')).toBeNull()
+})
+
+test('a list error shows the message, and Try again loads the list again', async () => {
+  const fetch = answers([500, { message: 'The database is busy.' }], [200, [row]])
+  renderWithClient(<KeysPage />)
+  expect((await screen.findByRole('alert')).textContent).toBe('Cannot load the keys. The database is busy.')
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await screen.findByRole('region', { name: 'Keys' })
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+test('on a phone each key is a card: the name is a heading, and the values are a list of terms', async () => {
+  answers([200, [row, { ...row, id: 2, name: 'old', revoked_at: '2026-12-05T10:00:00Z' }]])
+  renderWithClient(<KeysPage />)
+  const cards = within(await screen.findByRole('list', { name: 'Keys' })).getAllByRole('listitem')
+  expect(cards.map((card) => within(card).getByRole('heading', { level: 2 }).textContent)).toEqual([row.name, 'old'])
+  const terms = [...cards[0]!.querySelectorAll('dt')].map((term) => term.textContent)
+  expect(terms).toEqual(['Prefix', 'Used this month', 'Concurrency', 'Last used', 'State'])
+  expect([...cards[0]!.querySelectorAll('dd')].map((value) => value.textContent)).toEqual(
+    ['psk_abcd…', '12 of 1,000', 'No limit', 'Never', 'Active'])
+  expect(within(cards[0]!).getByRole('button', { name: `Revoke ${row.name}` })).toBeTruthy()
+  expect(within(cards[1]!).queryByRole('button')).toBeNull()
 })

@@ -94,12 +94,13 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
             def button(dialog: str, name: str) -> Locator:
                 return login.get_by_role("dialog", name=dialog).get_by_role("button", name=name)
 
-            await login.get_by_role("button", name="Create key").click()
+            await login.get_by_role("button", name="Create key").first.click()
             await login.get_by_label("Name").fill("csp")
             await login.get_by_role("button", name="Create", exact=True).click()
             await button("Your new key", "Done").click()
             await login.get_by_role("button", name="Revoke csp").click()
-            await button("Revoke key", "Cancel").click()
+            revoke = login.get_by_role("alertdialog", name="Revoke key")
+            await revoke.get_by_role("button", name="Cancel").click()
             await login.get_by_role("link", name="Proxies").click()
             await login.get_by_role("button", name="Add proxy").click()
             await login.get_by_label("Label").fill("csp")
