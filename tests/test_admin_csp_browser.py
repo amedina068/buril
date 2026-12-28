@@ -31,12 +31,14 @@ def built() -> None:
         pytest.skip(message)
 
 
-async def test_setup_and_login_have_no_csp_violation_or_console_error(built, live_server):
+async def test_setup_and_login_have_no_csp_violation_or_console_error(built, live_server, target):
     errors: list[str] = []
 
     def on_console(message: ConsoleMessage) -> None:
         # Before the login form shows, the app asks for the session. The 401 is the expected answer.
-        if message.type == "error" and not message.location["url"].endswith("/admin/api/session"):
+        # The Playground run with an ftp URL gets the expected 400.
+        expected = ("/admin/api/session", "/admin/api/playground")
+        if message.type == "error" and not message.location["url"].endswith(expected):
             errors.append(message.text)
 
     async def open_page(path: str) -> Page:
@@ -93,6 +95,20 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
             await button("Add proxy", "Save").click()
             await login.get_by_role("button", name="Delete csp").click()
             await button("Delete proxy", "Cancel").click()
+
+            # A Playground run with the result tabs, then an API error. The run goes through the
+            # enabled csp proxy, so the result is an error status, but it has the same tabs.
+            await login.get_by_role("link", name="Playground").click()
+            await login.get_by_label("URL", exact=True).fill(f"{target.url}/html")
+            await login.get_by_label("Render JavaScript").uncheck()
+            await login.get_by_role("button", name="Run").click()
+            await login.get_by_role("region", name="Result").wait_for()
+            for tab in ("Headers", "curl"):
+                await login.get_by_role("tab", name=tab).click()
+                await login.get_by_role("tabpanel", name=tab).wait_for()
+            await login.get_by_label("URL", exact=True).fill("ftp://example.com")
+            await login.get_by_role("button", name="Run").click()
+            await login.get_by_role("status").get_by_text("only http and https").wait_for()
             fonts = "document.fonts.ready.then((set) => [...set].filter((f) => f.status === 'loaded').length)"
             assert await login.evaluate(fonts) == 3
             await login.locator("label", has_text="Dark").click()
