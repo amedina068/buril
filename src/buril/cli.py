@@ -280,7 +280,8 @@ def status(args: argparse.Namespace) -> int:
     from . import fetch  # Here, because fetch loads Playwright.
 
     groups = fetch.browser_processes()
-    rows = [row for mark, found in (groups or {}).items() if mark != "server" for row in found]
+    mine = f"{fetch.instance()}_"  # Count only the browsers of this data dir.
+    rows = [row for mark, found in (groups or {}).items() if mark.startswith(mine) for row in found]
     data["browser_processes"] = None if groups is None else len(rows)
     data["browser_rss_mb"] = None if groups is None else round(sum(r[2] for r in rows) / 2**20)
     lines = [f"{name}: {value}" for name, value in data.items() if name != "browsers"]

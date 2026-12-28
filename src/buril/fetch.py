@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import hashlib
 import logging
 import os
 import re
@@ -434,9 +435,20 @@ def is_text(content_type: str) -> bool:
 # --- Browser recycle ----------------------------------------------------------
 
 # A launch puts MARK=<id> in the browser environment and command line, to find its processes.
+# The id starts with the instance id, so that each service on a host finds only its own browsers.
 MARK, CLOSE_SECONDS = "BURIL_BROWSER", 10
 _MARKED = re.compile(rb"BURIL_BROWSER=(\w+)")
 Row = tuple[int, int, int]  # A process: pid, start time, RSS bytes.
+
+
+def instance() -> str:
+    """The id of this instance: a hash of the absolute data dir."""
+    return hashlib.sha256(str(settings().data_dir.resolve()).encode()).hexdigest()[:16]
+
+
+def new_mark() -> str:
+    """A browser mark for one launch: the instance id, then a random part."""
+    return f"{instance()}_{secrets.token_hex(8)}"
 
 
 def _stat(pid: int) -> list[bytes]:
@@ -628,7 +640,7 @@ async def _get_browser() -> Browser:
                     "--proxy-bypass-list=<-loopback>",
                 ]
             _playwright = _playwright or await async_playwright().start()
-            mark = secrets.token_hex(8)
+            mark = new_mark()
             _browser = await _playwright.chromium.launch(
                 executable_path=settings().chromium_path or None,
                 args=[*args, f"--{MARK}={mark}"],

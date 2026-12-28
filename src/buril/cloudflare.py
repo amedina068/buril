@@ -21,7 +21,6 @@ Tested on 2026-12-11.
 import asyncio
 import logging
 import os
-import secrets
 import time
 import warnings
 from collections.abc import Awaitable, Callable
@@ -175,7 +174,7 @@ async def _get_browser() -> Browser:
                 _egress = _egress or await EgressProxy.start()
                 prefs |= _egress.firefox_prefs()
             # camoufox does not annotate the parameters of AsyncCamoufox.
-            mark = secrets.token_hex(8)
+            mark = fetch.new_mark()
             env = {**os.environ, fetch.MARK: mark}
             if time.tzname == ("UTC", "UTC"):
                 env["TZ"] = UTC_STANDIN

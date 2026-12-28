@@ -59,10 +59,12 @@ def test_the_deep_check_shows_each_browser_with_its_processes(owned, monkeypatch
     assert body["browsers"]["chromium"][1]["processes"] is None
 
 
-def test_status_counts_the_browser_processes_on_this_machine(database, monkeypatch, capsys):
+def test_status_counts_the_browser_processes_of_this_data_dir(database, monkeypatch, capsys):
     monkeypatch.setattr(cli, "chromium_present", lambda config: True)
     monkeypatch.setattr(cli, "camoufox_present", lambda: True)
-    rows = {"server": [(1, 0, 2**30)], "a": [(2, 0, 2**20)], "b": [(3, 0, 2**20), (4, 0, 2**20)]}
+    a, b, other = fetch.new_mark(), fetch.new_mark(), "0123456789abcdef_0"
+    rows = {"server": [(1, 0, 2**30)], a: [(2, 0, 2**20)], b: [(3, 0, 2**20), (4, 0, 2**20)]}
+    rows[other] = [(5, 0, 2**30)]
     monkeypatch.setattr(fetch, "browser_processes", lambda: rows)
     assert cli.main(["status"]) == 0
     lines = capsys.readouterr().out.splitlines()
