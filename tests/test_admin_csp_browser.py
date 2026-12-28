@@ -106,17 +106,20 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
             await login.get_by_label("Proxy URL").fill(
                 "http://user:example-pass@proxy.example.com:8080"
             )
+            await login.get_by_role("switch", name="Premium").check()
             await button("Add proxy", "Save").click()
             await login.get_by_role("button", name="Delete csp").click()
-            await button("Delete proxy", "Cancel").click()
+            # Delete the proxy, so that later scrapes go direct.
+            delete = login.get_by_role("alertdialog", name="Delete proxy")
+            await delete.get_by_role("button", name="Delete", exact=True).click()
+            await login.get_by_text("No proxies yet.").wait_for()
 
-            # A Playground run with the result tabs, then an API error. The run goes through the
-            # enabled csp proxy, so the result is an error status, but it has the same tabs.
+            # A Playground run with the result tabs, then an API error.
             await login.get_by_role("link", name="Playground").click()
             await login.get_by_label("URL", exact=True).fill(f"{target.url}/html")
             await login.get_by_label("Render JavaScript").uncheck()
             await login.get_by_role("button", name="Run").click()
-            await login.get_by_role("region", name="Result").wait_for()
+            await login.get_by_role("region", name="Result").get_by_text("Hello fixture").wait_for()
             for tab in ("Headers", "curl"):
                 await login.get_by_role("tab", name=tab).click()
                 await login.get_by_role("tabpanel", name=tab).wait_for()
