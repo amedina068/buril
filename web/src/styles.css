@@ -79,6 +79,8 @@ pre {
    the box shows that more of the table is on that side. The covers in the page color move with
    the table and hide the shade at the start and at the end. */
 .table-scroll {
+  /* The box clips an sr-only text in the table only when the box is its containing block. */
+  position: relative;
   overflow-x: auto;
   background:
     linear-gradient(to right, var(--background) 30%, transparent) left / 2rem 100% no-repeat local,
