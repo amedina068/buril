@@ -47,10 +47,16 @@ RUN install -d -o pyscrap -g pyscrap /app/.venv/lib/python3.13/site-packages/fpg
 # the build, the image build stops here. Then set both values to the new build.
 ARG CAMOUFOX_BUILD=158.0.1-beta.41
 ARG CAMOUFOX_SHA256=3f2eb1d0451fa58e45e43e55f5e6181565069791ae60c0574f0ceb1f01341c33
+# Camoufox claims one OS (CAMOUFOX_OS in cloudflare.py) and reads only the font groups
+# of that OS in fonts/groups.json. The other groups are about 1.2 GB. The image does not
+# keep them. If groups.json changes its form, the image build stops here.
 USER pyscrap
 RUN camoufox fetch \
     && grep -q "\"sha256\":\"$CAMOUFOX_SHA256\"" \
-        /home/pyscrap/.cache/camoufox/browsers/official/"$CAMOUFOX_BUILD"-*/version.json
+        /home/pyscrap/.cache/camoufox/browsers/official/"$CAMOUFOX_BUILD"-*/version.json \
+    && cd /home/pyscrap/.cache/camoufox/browsers/official/"$CAMOUFOX_BUILD"-*/fonts \
+    && python -c "import json, shutil; g = json.load(open('groups.json')); \
+[shutil.rmtree(d) for d in set(g['groups']) - set(g['readBy']['lin'])]"
 USER root
 
 COPY README.md LICENSE ./
