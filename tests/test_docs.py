@@ -2,6 +2,7 @@
 
 import os
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -177,8 +178,9 @@ def test_the_docs_do_not_keep_the_old_forward_headers_redirect_limit():
 
 
 def test_the_params_table_header_names_the_current_version():
-    version = re.search(r'^version = "(\d+\.\d+)', (ROOT / "pyproject.toml").read_text(), re.M)[1]
-    assert f"| Param | v{version} |" in section(README, "Supported params")
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    major_minor = ".".join(version.split(".")[:2])
+    assert f"| Param | v{major_minor} |" in section(README, "Supported params")
 
 
 def test_the_status_codes_give_the_request_line_limit_of_the_http_server():
