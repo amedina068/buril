@@ -174,3 +174,14 @@ def test_the_docs_do_not_keep_the_old_forward_headers_redirect_limit():
     assert "Chromium also sends the headers" not in README
     assert "after a redirect" not in security
     assert "a redirect hop gets no forwarded header" in README
+
+
+def test_the_login_page_links_to_a_readme_section_that_exists():
+    page = (ROOT / "web/src/pages/LoginPage.tsx").read_text()
+    anchor = re.search(r"github\.com/amedina068/buril#([\w-]+)", page)[1]
+    slugs = {
+        re.sub(r"[^\w -]", "", line.lstrip("#").strip().lower()).replace(" ", "-")
+        for line in README.splitlines()
+        if line.startswith("#")
+    }
+    assert anchor in slugs

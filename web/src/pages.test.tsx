@@ -117,8 +117,11 @@ test('login tells how to reset a forgotten password', () => {
   history.replaceState(null, '', '/login')
   renderWithClient(<LoginPage />)
   expect(screen.getByText(/^Forgot the password\?/).textContent).toBe(
-    `Forgot the password? Run ${PRODUCT_NAME} owner:reset on the server.`,
+    `Forgot the password? The person who runs the server can reset it with ${PRODUCT_NAME} owner:reset. Read the steps.`,
   )
+  const steps = screen.getByRole('link', { name: 'Read the steps' })
+  expect(steps.getAttribute('href')).toBe('https://github.com/amedina068/buril#cli')
+  expect(steps.getAttribute('rel')).toBe('noreferrer')
   expect(screen.queryByText('Your session ended. Log in again.')).toBeNull()
 })
 
