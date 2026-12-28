@@ -1,4 +1,7 @@
-"""The admin session: a signed cookie with `iat` and the session epoch."""
+"""The admin session: a signed cookie with `iat`, the session epoch and a session id.
+
+A logout ends one session id. A new epoch (owner:reset) ends all sessions.
+"""
 
 import base64
 import hashlib
@@ -6,7 +9,9 @@ import hmac
 import ipaddress
 import json
 import math
+import secrets
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Annotated
 from urllib.parse import urlsplit
 
@@ -140,7 +145,8 @@ def _mac(key: bytes, body: str) -> str:
 
 
 def start_session(request: Request, response: Response, epoch: int) -> None:
-    payload = json.dumps({"iat": int(clock.now().timestamp()), "epoch": epoch})
+    sid = secrets.token_urlsafe(16)
+    payload = json.dumps({"iat": int(clock.now().timestamp()), "epoch": epoch, "sid": sid})
     body = base64.urlsafe_b64encode(payload.encode()).decode()
     value = f"{body}.{_mac(request.app.state.session_key, body)}"
     max_age = int(SESSION_LIFE.total_seconds())
@@ -157,7 +163,17 @@ async def require_session(request: Request) -> None:
         raise HTTPException(401, LOG_IN_FIRST)
     # Only this server can sign, so a cookie with a good MAC has the payload of start_session.
     payload = json.loads(base64.urlsafe_b64decode(body))
-    epoch = await request.app.state.db.read(owner.epoch)
-    too_old = clock.now().timestamp() - payload["iat"] > SESSION_LIFE.total_seconds()
-    if too_old or payload["epoch"] != epoch:
+    sid = payload.get("sid")
+    if not isinstance(sid, str):  # A cookie from before session ids. The owner logs in again.
         raise HTTPException(401, LOG_IN_FIRST)
+    epoch, ended = await request.app.state.db.read(partial(owner.session_state, sid=sid))
+    too_old = clock.now().timestamp() - payload["iat"] > SESSION_LIFE.total_seconds()
+    if too_old or ended or payload["epoch"] != epoch:
+        raise HTTPException(401, LOG_IN_FIRST)
+    request.state.session = (sid, payload["iat"] + int(SESSION_LIFE.total_seconds()))
+
+
+async def end_session(request: Request) -> None:
+    """End the session of this request on the server, so a copy of its cookie also fails."""
+    sid, ends_at = request.state.session
+    await request.app.state.db.write(partial(owner.end_session, sid=sid, ends_at=ends_at))

@@ -63,7 +63,7 @@ async def session() -> Response:
 
 @private.post("/logout", status_code=204)
 async def logout(request: Request) -> Response:
-    await request.app.state.db.write(owner.end_sessions)
+    await auth.end_session(request)
     response = Response(status_code=204)
     response.delete_cookie(auth.COOKIE)
     return response

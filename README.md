@@ -99,7 +99,7 @@ After the setup, open `http://localhost:8080/login` and log in with the owner pa
 - **Proxies**: add, test, edit, turn on or off, and delete the proxies of the pool.
 - **Log**: one row for each scrape that buril started, newest first, 50 rows for each page. You can filter by key, by host and by errors only (status 400 or more). The log keeps each row for the days in `BURIL_LOG_RETENTION_DAYS` (14 by default).
 
-"Log out on all devices" ends all the sessions of the owner. If you forget the password, read the [CLI](#cli) section.
+"Log out" ends the session of this browser only. A copy of its cookie also stops working. `buril owner:reset` ends all sessions. If you forget the password, read the [CLI](#cli) section.
 
 ## API keys and quotas
 

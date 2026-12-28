@@ -1,4 +1,6 @@
 import asyncio
+import base64
+import json
 import logging
 import time
 from contextlib import closing
@@ -48,6 +50,28 @@ def test_a_cookie_ends_at_logout(owned):
     assert logout(owned).status_code == 204
     owned.cookies.update(old)
     assert logout(owned).json() == {"message": "Log in first.", "field": ""}
+
+
+def test_a_signed_cookie_with_no_session_id_gets_401(owned):
+    """A cookie from before session ids. The admin app sends a 401 to the login page."""
+    with closing(db.connect(settings().db_path)) as conn:
+        epoch = owner.epoch(conn)
+    body = base64.urlsafe_b64encode(json.dumps({"iat": int(time.time()), "epoch": epoch}).encode())
+    value = f"{body.decode()}.{auth._mac(owned.app.state.session_key, body.decode())}"
+    owned.cookies.set(auth.COOKIE, value)
+    assert owned.get("/admin/api/session").json() == {"message": "Log in first.", "field": ""}
+
+
+def test_a_logout_purges_the_ended_sessions_that_expired(frozen_clock, owned):
+    def ended():
+        with closing(db.connect(settings().db_path)) as conn:
+            return conn.execute("SELECT count(*) FROM ended_sessions").fetchone()[0]
+
+    login(owned)
+    assert (logout(owned).status_code, ended()) == (204, 1)
+    frozen_clock.advance(days=7, seconds=1)
+    login(owned)
+    assert (logout(owned).status_code, ended()) == (204, 1)
 
 
 def test_a_cookie_ends_at_day_8(frozen_clock, owned):

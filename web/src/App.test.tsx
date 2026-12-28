@@ -73,7 +73,7 @@ test('logout clears the query cache and goes to the login page', async () => {
   answers(READY, [204], [200, []], [204], READY, NO_SESSION)
   const { client } = renderWithClient(<App />)
   client.setQueryData(['keys'], [])
-  fireEvent.click(await screen.findByRole('button', { name: 'Log out on all devices' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
   expect(await screen.findByRole('heading', { name: `Log in to ${PRODUCT_NAME}` })).toBeTruthy()
   expect(client.getQueryData(['keys'])).toBeUndefined()
 })

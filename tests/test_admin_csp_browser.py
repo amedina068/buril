@@ -308,7 +308,7 @@ async def test_each_page_and_dialog_has_no_axe_violation(built, live_server, tar
             await page.goto(live_server + "/no-such-page")
             await page.get_by_role("heading", name="Page not found").wait_for()
             await check("not-found")
-            await page.get_by_role("button", name="Log out on all devices").click()
+            await page.get_by_role("button", name="Log out", exact=True).click()
             await page.get_by_role("button", name="Log in").wait_for()
             await check("login")
         finally:
