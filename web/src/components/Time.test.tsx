@@ -20,7 +20,9 @@ test('the local time shows the short name of the local time zone', () => {
   const { container } = render(<Time iso={iso} />)
   const time = container.querySelector('time')!
   const [local, name] = [...time.querySelectorAll('.whitespace-nowrap')].map((span) => span.textContent)
-  expect([local, name]).toEqual([new Date(iso).toLocaleString(), zone])
+  // ICU versions differ in the space before AM or PM (U+202F or a plain space), so compare plain spaces.
+  const plain = (text: string | null | undefined) => text?.replace(/\s/gu, ' ')
+  expect([plain(local), name]).toEqual([plain(new Date(iso).toLocaleString()), zone])
   // A narrow card can put the zone on the next line. A table cell keeps the time on one line.
   expect(time.textContent).toBe(`${local} ${zone} (2026-12-28 19:00:22 UTC)`)
   expect(time.className).toContain('whitespace-normal in-[td]:whitespace-nowrap')
