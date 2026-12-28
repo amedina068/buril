@@ -4,6 +4,89 @@ All notable changes to this project are in this file. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.2.0] - Unreleased
+
+### Upgrade from pyscrap
+
+Version 0.2.0 changes the product name from pyscrap to buril. Before you upgrade, read "Upgrade from pyscrap" in [INSTALL.md](INSTALL.md#upgrade-from-pyscrap). These changes can break an install:
+
+- The image is `ghcr.io/amedina068/buril`. The tags of version 0.1 stay at `ghcr.io/amedina068/pyscrap`.
+- The CLI command is `buril`.
+- The env variables start with `BURIL_`. For one release, buril also reads each old `PYSCRAP_*` name and logs one warning line for it. If both names are set, the `BURIL_*` value wins.
+- In the image, `PYSCRAP_HOST`, `PYSCRAP_PORT` and `PYSCRAP_DATA_DIR` have no effect, because the image sets the `BURIL_*` names. Rename them.
+- The compose service is `buril`. Run `docker compose up -d --remove-orphans` one time. Without it, the old `pyscrap` container keeps port 8080.
+- The volume name stays `pyscrap`, so an upgrade keeps its data. An install from 0.1 keeps `/data/pyscrap.db`. A new install uses `/data/buril.db`.
+- The admin session cookie has a new name and a session id. Log in again one time after the upgrade.
+- The database migration 003 adds the table of ended sessions. Version 0.1 refuses the migrated database, so back up the volume first. A rollback to 0.1 needs that backup.
+
+### Added
+
+- **Admin app on the new design**: its own fonts, a light and a dark theme with a theme choice, and new Login, Setup, Keys, Proxies, Playground and Log pages.
+- On a phone, the admin app nav is a tab bar at the bottom of the screen. Keys and Proxies show one card for each row.
+- Keys, Proxies and Log have the same loading, empty and error states. An error has a "Try again" button.
+- The admin footer shows the server version.
+- The `cookies` param takes the ScrapingBee format. buril sends the cookies only to the scheme, host and port of `url`.
+- `return_page_text=true` gives the text of the page as `text/plain`, one line for each block.
+- A target answer has the header `Spb-ignored-params` when the request has a param that buril does not read.
+- `BURIL_BROWSER_MAX_PAGES` and `BURIL_BROWSER_IDLE_SECONDS`. buril starts a new browser after a number of pages and closes a browser that has no open page. After a close, buril stops the browser processes that still run.
+- `GET /health?deep=1` shows the server memory and the state, pages, processes and memory of each browser. It needs the admin session.
+- `scripts/canary.py` scrapes a short list of public bot-check test pages and reports the pass rate. A workflow runs it on the image each week and on demand.
+- A weekly workflow builds the image and scans it with Grype. It fails on a HIGH or CRITICAL finding that has a fix.
+- The published image has a signed SLSA provenance and an SBOM. To verify an image, run `gh attestation verify oci://ghcr.io/amedina068/buril:<version> --owner amedina068`.
+- **CI gate**: `uv audit` of the locked runtime Python packages, an offline zizmor audit of the workflows, and a test run on Python 3.14. The audit skips an advisory only while no fix exists.
+- **Admin app gates**: the build fails when the JS, CSS or fonts are over the size budget, or when `index.html` has an inline style or script. A browser test opens the built admin app with the real CSP. axe checks each page and dialog in both themes.
+- New tests cover the scrape params, the extract rules, the redaction of secrets and the URL checks with generated input. The branch coverage floor is 92 percent.
+
+### Changed
+
+- The image download is about 1.1 GB, from 2.1 GB in 0.1. The image has only the Chromium headless shell and only the Linux fonts of Camoufox. To use another Chromium with `BURIL_CHROMIUM_PATH`, mount its binary in the container.
+- Camoufox always claims Linux. Before, it chose Windows, macOS or Linux at random for each launch.
+- Log out ends only the session of this browser. Before, it ended all sessions. `owner:reset` still ends all sessions.
+- `PUT /admin/api/proxies/<id>` replaces the whole proxy, and a missing field gives 422. An empty `url` keeps the stored URL. An empty `country` means any country.
+- The admin API takes only a JSON boolean for `premium` and `enabled`, and only a JSON integer or null for `monthly_quota` and `max_concurrency`.
+- `return_page_markdown` gives 400. `return_page_source=true` gives 400 when `render_js` is on.
+- A path that is not an admin app route gets 404. The app still shows "Page not found", with a link to Keys.
+- The `/health?deep=1` errors have the admin error shape: `{"message": ..., "field": ...}`.
+- The admin dialogs use Base UI. Tab stays in the dialog, Escape closes only the top dialog, and the page behind the dialog does not scroll.
+- Each admin page loads as a separate file. The login page loads less code.
+- Keys, Proxies, Playground and Log use one page header layout, so the page does not move at a navigation.
+- The Keys empty state has one "Create key" button. The proxy dialog uses the name "Premium proxy" and check boxes, the same as the Playground.
+- The Log shows the Status column second at each width.
+- The Playground shows a duration of 1000 ms or more in seconds, for example "11.3 s". It shows "The body is empty." for an empty body. The curl tab puts each argument on its own line.
+- Each time in the admin app shows the short name of the local time zone.
+- The login page says that the person who runs the server can reset the password with `buril owner:reset`, and links to the steps.
+- The start screen shows "Loading…" only after 300 ms.
+- Dependabot shows the playwright and camoufox updates in a separate pull request. It no longer ignores them.
+- A source install needs uv 0.13.x. A manual lock update waits 7 days after a release.
+
+### Fixed
+
+- On a server in the UTC time zone, Camoufox claims Europe/London. Cloudflare sends a UTC browser to the interactive check, so the 0.1 image failed Cloudflare pages that a local run passed.
+- When the plain HTTP retry with a kept clearance gets a challenge again, buril returns the page that Camoufox served, not the 403 challenge page.
+- Camoufox waits for a challenge page with a title in another language.
+- A page that has the Cloudflare bot script is not a challenge.
+- After a challenge, the clearance cookies and the `cookies` param go in one Cookie line.
+- When Camoufox serves a plain fetch, `Spb-ignored-params` and the request log name Camoufox as the transport.
+- A request that is cancelled during a browser launch or a new context does not leave the context open.
+- The server closes the browsers, the request log and the database when an error stops it during shutdown.
+- `key:revoke --json` shows `revoked_at` on the first revoke.
+- `buril status` counts only the browsers of its own data dir.
+- An error for a bad value in an old `PYSCRAP_*` variable names that variable and the new `BURIL_*` name.
+- The proxy pool refuses a proxy URL with a raw `@` or an encoded control character in the user name or the password. An example is `%0A`. Write `@` as `%40`.
+- When the session ends during a write or a list reload, the page and the form values stay. The error has a login link that opens in a new tab.
+- A long key name, proxy label or status text wraps and does not make the phone page wider than the screen. The masked proxy URL breaks only after `/`, `:` or `@`.
+- The app header fits at 640 px, has a solid background, and has a "Skip to main content" link as the first focus stop.
+- On a touch screen, the theme choices, the check boxes and the Log error summary have a target of 44 px.
+- The README gives the version of the params table. It says that a request line of more than 64 KB gets a plain-text 400 from the HTTP server.
+- The INSTALL.md upgrade steps stop and back up the 0.1 container `pyscrap`. CONTRIBUTING.md describes the Dependabot browsers pull request.
+
+### Security
+
+- `redact()` hides the password of a percent-encoded nested URL in logs and errors.
+- The request log writes one redacted line for a purge or insert failure, not a traceback.
+- Only the publish job can write packages. The workflows have read access by default.
+- New regression tests cover 100.64.0.0/10 and 64:ff9b:1::/48 targets, secrets in logs and errors, and sessions after a password change. They also cover target HTML in the Playground and the Log.
+
 ## [0.1.1] - 2026-12-24
 
 ### Security
@@ -51,6 +134,7 @@ All notable changes to this project are in this file. The format follows [Keep a
 - pyscrap refuses a setting out of range when it starts, and prints the variable with a fix (exit 2). Examples are a concurrency below 1, a port above 65535 and a timeout of 0.
 - `wait` and `timeout` take ASCII digits only. pyscrap ignores a value with other characters or with more than 9 digits.
 
-[Unreleased]: https://github.com/amedina068/pyscrap/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/amedina068/buril/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/amedina068/buril/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/amedina068/pyscrap/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/amedina068/pyscrap/releases/tag/v0.1.0
