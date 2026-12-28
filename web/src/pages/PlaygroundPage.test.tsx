@@ -84,6 +84,17 @@ test('an API error goes to the status line', async () => {
     .toBe('only http and https URLs are allowed: ftp://example.com'))
 })
 
+test('a session that ends keeps the URL, and the status line links to the login', async () => {
+  answers([401, { message: 'Log in first.', field: '' }])
+  renderWithClient(<PlaygroundPage />)
+  type('URL', 'https://example.com/a')
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+  await waitFor(() => expect(screen.getByRole('status').textContent)
+    .toBe('Your session ended. Log in again in a new tab, then select Run again.'))
+  expect(screen.getByRole('link', { name: 'Log in again in a new tab' }).getAttribute('target')).toBe('_blank')
+  expect(screen.getByLabelText<HTMLInputElement>('URL').value).toBe('https://example.com/a')
+})
+
 test('curly quotes and a bare domain run, and bad JSON shows at the field', async () => {
   const fetch = answers([200, { status: 200, headers: {}, duration_ms: 5, body: 'ok', truncated: false, binary: false }])
   renderWithClient(<PlaygroundPage />)

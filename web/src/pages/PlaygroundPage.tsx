@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { cn } from '@/lib/utils'
 import { request, type ApiError } from '../api'
 import type { PlaygroundResult as Result } from '../api-types'
+import { ErrorText } from '../components/ErrorText'
 import { StatusLine } from '../components/States'
 import { Button } from '../components/ui/button'
 import { Checkbox } from '../components/ui/checkbox'
@@ -93,7 +94,7 @@ function useSeconds(started: number | undefined) {
 /** The status line. An error status gives the reason from the buril error body. */
 function statusText(run: Run | null | undefined, seconds: number) {
   if (!run) return 'Run a request to see the status, the headers and the body here.'
-  if (run.error) return run.error.message
+  if (run.error) return <ErrorText error={run.error} action="Run" />
   if (!run.result) return seconds ? `Running… ${seconds} s` : 'Running…'
   const { status, duration_ms, body, headers } = run.result
   const cost = headers['spb-cost'] === undefined ? '' : `, cost ${headers['spb-cost']}`

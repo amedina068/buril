@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { request, type ApiError } from '../api'
 import type { CheckResult as Check, ProxyRow as Proxy } from '../api-types'
 import { Dialog, type Close } from '../components/Dialog'
+import { ErrorText } from '../components/ErrorText'
 import { Field } from '../components/Field'
 import { EmptyState, ListError, ListSkeleton, StatusLine, type Tone } from '../components/States'
 import { TableScroll } from '../components/TableScroll'
@@ -52,7 +53,7 @@ export function ProxiesPage() {
   const list = useQuery({ queryKey: ['proxies'], queryFn: () => request<Proxy[]>('/proxies') })
   const [editing, setEditing] = useState<Proxy | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Proxy | null>(null)
-  const [result, setResult] = useState<[string, Tone?]>([''])
+  const [result, setResult] = useState<[ReactNode, Tone?]>([''])
   const once = useOnce()
   const check = useMutation<Check, ApiError, Proxy>({
     mutationFn: (proxy) => request<Check>(`/proxies/${proxy.id}/test`, { method: 'POST' }),
@@ -60,8 +61,10 @@ export function ProxiesPage() {
     onSuccess: (r, proxy) => setResult(r.ok
       ? [`${proxy.label}: the test passed. Exit IP ${r.exit_ip}, ${r.latency_ms} ms.`, 'ok']
       : [`${proxy.label}: the test failed. ${r.reason}`, 'error']),
-    onError: (error, proxy) => setResult([`${proxy.label}: the test failed. ${error.message}`, 'error']),
-    onSettled: () => client.invalidateQueries({ queryKey: ['proxies'] }),
+    onError: (error, proxy) =>
+      setResult([<>{proxy.label}: the test failed. <ErrorText error={error} action="Test" /></>, 'error']),
+    // After a 401, a list read goes to the login page. So the list loads again only after a login.
+    onSettled: (_, error) => error?.status !== 401 && client.invalidateQueries({ queryKey: ['proxies'] }),
   })
   const close: Close = (message) => {
     setEditing(null)
@@ -218,7 +221,7 @@ function ProxyForm({ proxy, onClose }: { proxy: Proxy | null; onClose: Close }) 
           maxLength={2} {...field('country')} />
         {toggle('premium', 'Premium proxy', 'Use this proxy only for requests with premium_proxy=true.')}
         {proxy && toggle('enabled', 'Enabled', 'Requests can use this proxy.')}
-        {save.error && !FIELDS.includes(save.error.field) && <p role="alert" className="text-garnet">{save.error.message}</p>}
+        {save.error && !FIELDS.includes(save.error.field) && <p role="alert" className="text-garnet"><ErrorText error={save.error} action="Save" /></p>}
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="outline" onClick={() => onClose()}>Cancel</Button>
           <Button type="submit" aria-disabled={save.isPending || undefined}>
@@ -239,7 +242,7 @@ function DeleteProxy({ proxy, onClose }: { proxy: Proxy; onClose: Close }) {
     <Dialog title="Delete proxy" onClose={() => onClose()} initialFocus={cancel} alert>
       <p className="my-4 wrap-anywhere">Delete {proxy.label}? Requests stop using this proxy at once.</p>
       {!proxy.error && <p className="my-4">Proxy URL: {url(proxy.display)}</p>}
-      {remove.error && <p role="alert" className="my-4 text-garnet">{remove.error.message}</p>}
+      {remove.error && <p role="alert" className="my-4 text-garnet"><ErrorText error={remove.error} action="Delete" /></p>}
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="outline" ref={cancel} onClick={() => onClose()}>Cancel</Button>
         <Button className="bg-garnet text-background hover:bg-garnet/85" aria-disabled={remove.isPending || undefined}

@@ -15,10 +15,13 @@ export class ApiError extends Error {
 
 type Options = { method?: string; body?: unknown; redirect?: boolean }
 
-/** Call the admin API. With redirect, a 401 goes to the login page. */
+/**
+ * Call the admin API. With redirect, a 401 goes to the login page. Only a read redirects by
+ * default. A write keeps the page, so that a form keeps its values for a second try.
+ */
 export async function request<T = void>(
   path: string,
-  { method = 'GET', body, redirect = true }: Options = {},
+  { method = 'GET', body, redirect = method === 'GET' }: Options = {},
 ): Promise<T> {
   let response: Response
   try {
@@ -66,6 +69,6 @@ export const setup = (token: string, password: string) =>
   request('/setup', { method: 'POST', body: { token, password }, redirect: false })
 export const login = (password: string) =>
   request('/login', { method: 'POST', body: { password }, redirect: false })
-export const logout = () => request('/logout', { method: 'POST' })
+export const logout = () => request('/logout', { method: 'POST', redirect: true })
 // A query result must not be undefined, so the probe answers true.
 export const checkSession = () => request('/session').then(() => true)

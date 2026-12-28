@@ -103,6 +103,26 @@ test('the new key shows one time, selected, Escape keeps it, and the key and the
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+test('a session that ends in the create dialog keeps the input, links to the login, and Create works again', async () => {
+  const fetch = answers([200, []], [401, { message: 'Log in first.', field: '' }], [201, { ...row, key: KEY }], [200, [row]])
+  renderWithClient(<KeysPage />)
+  await openCreate()
+  type('Name', 'expiry-key')
+  type('Monthly quota', '7')
+  fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe('Your session ended. Log in again in a new tab, then select Create again.')
+  const link = within(alert).getByRole('link', { name: 'Log in again in a new tab' })
+  expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')])
+    .toEqual(['/login', '_blank', 'noopener'])
+  expect(location.pathname).not.toBe('/login')
+  expect([screen.getByLabelText<HTMLInputElement>('Name').value, screen.getByLabelText<HTMLInputElement>('Monthly quota').value])
+    .toEqual(['expiry-key', '7'])
+  fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+  await screen.findByLabelText('API key')
+  expect(JSON.parse(fetch.mock.calls[2]![1].body)).toEqual({ name: 'expiry-key', monthly_quota: 7, max_concurrency: null })
+})
+
 test('the create dialog closes on Escape before the key shows', async () => {
   answers([200, []])
   renderWithClient(<KeysPage />)
