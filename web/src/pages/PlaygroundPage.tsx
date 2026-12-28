@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { ChevronRight, CircleAlert } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { cn } from '@/lib/utils'
 import { request, type ApiError } from '../api'
 import type { PlaygroundResult as Result } from '../api-types'
+import { StatusLine } from '../components/States'
 import { Button } from '../components/ui/button'
 import { Checkbox } from '../components/ui/checkbox'
 import { Field, FieldDescription, FieldError } from '../components/ui/field'
@@ -86,7 +87,7 @@ function useSeconds(started: number | undefined) {
 /** The status line. An error status gives the reason from the pyscrap error body. */
 function statusText(run: Run | null | undefined, seconds: number) {
   if (!run) return 'Run a request to see the status, the headers and the body here.'
-  if (run.error) return <><CircleAlert aria-hidden="true" className="me-1.5 inline size-4 align-[-3px]" />{run.error.message}</>
+  if (run.error) return run.error.message
   if (!run.result) return seconds ? `Running… ${seconds} s` : 'Running…'
   const { status, duration_ms, body, headers } = run.result
   const cost = headers['spb-cost'] === undefined ? '' : `, cost ${headers['spb-cost']}`
@@ -198,9 +199,7 @@ export function PlaygroundPage() {
         </form>
         <Tabs defaultValue="body" className="min-w-0 overflow-hidden rounded-xl border bg-card">
           <div className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3">
-            <p role="status" className={cn('my-0 me-auto text-sm', !run ? 'text-muted-foreground' : run.error && 'text-garnet')}>
-              {statusText(run, seconds)}
-            </p>
+            <StatusLine tone={run?.error && 'error'} className="my-0 me-auto">{statusText(run, seconds)}</StatusLine>
             {result && (
               <TabsList>
                 <TabsTrigger value="body">Body</TabsTrigger>

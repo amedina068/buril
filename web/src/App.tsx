@@ -3,6 +3,7 @@ import { FlaskConical, Globe, KeyRound, LogOut, ScrollText } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type MouseEvent } from 'react'
 import { checkSession, logout, setupStatus } from './api'
 import { PRODUCT_NAME } from './brand'
+import { ListError, StatusLine } from './components/States'
 import { Button } from './components/ui/button'
 import { Wordmark } from './components/Wordmark'
 import { LoginPage, loginNext } from './pages/LoginPage'
@@ -50,14 +51,14 @@ export function App() {
   }, [title])
 
   // A failed refetch keeps the old data. Then the page stays, and no Retry page replaces it.
-  if (status.data === undefined) return <Boot error={status.error} retry={status.refetch} />
+  if (status.data === undefined) return <Boot query={status} />
   if (needsSetup) return <SetupPage />
-  if (path === '/login') return session.isPending ? <Boot error={null} retry={session.refetch} /> : <LoginPage />
-  if (session.data === undefined) return <Boot error={session.error} retry={session.refetch} />
+  if (path === '/login') return session.isPending ? <Boot query={session} /> : <LoginPage />
+  if (session.data === undefined) return <Boot query={session} />
   return <Shell path={path} />
 }
 
-function Boot({ error, retry }: { error: Error | null; retry: () => void }) {
+function Boot({ query }: { query: { error: Error | null; refetch: () => unknown } }) {
   // A fast start shows no text, so the screen does not blink.
   const [late, setLate] = useState(false)
   useEffect(() => {
@@ -67,12 +68,8 @@ function Boot({ error, retry }: { error: Error | null; retry: () => void }) {
   return (
     <div className="grid min-h-dvh place-content-center justify-items-center gap-4 p-4">
       <Wordmark />
-      {error ? (
-        <>
-          <p role="alert">{error.message}</p>
-          <Button variant="outline" onClick={() => retry()}>Try again</Button>
-        </>
-      ) : late && <p className="text-muted-foreground">Loading…</p>}
+      <ListError query={query} />
+      {!query.error && late && <StatusLine>Loading…</StatusLine>}
     </div>
   )
 }
