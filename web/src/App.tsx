@@ -115,7 +115,7 @@ function Shell({ path }: { path: string }) {
           {/* Below 768 px, the button shows only its icon, so the header fits at 640 px (200 percent zoom). */}
           <Button variant="ghost" className="ms-auto -me-2 text-muted-foreground hover:text-foreground max-md:w-11 max-md:px-0" onClick={logOut}>
             <LogOut aria-hidden="true" />
-            <span className="max-md:sr-only">Log out on all devices</span>
+            <span className="max-md:sr-only">Log out</span>
           </Button>
         </div>
         {error && <p role="alert" className={`${FRAME} my-4 text-garnet`}>{error}</p>}

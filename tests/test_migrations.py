@@ -68,12 +68,13 @@ SCHEMA = {
     " last_check_ok last_check_error last_exit_ip created_at last_check_latency_ms",
     "request_log": "id created_at key_id key_label host url render_js transport proxy_id"
     " status kind duration_ms bytes error",
+    "ended_sessions": "sid ends_at",
 }
 
 
 def test_init_migration_creates_the_schema(tmp_path):
     path = tmp_path / "buril.db"
-    assert db.migrate(path) == 2
+    assert db.migrate(path) == 3
     with closing(sqlite3.connect(path)) as conn:
         for table, columns in SCHEMA.items():
             found = [row[1] for row in conn.execute(f"PRAGMA table_info({table})")]

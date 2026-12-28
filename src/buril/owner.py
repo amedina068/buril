@@ -20,6 +20,10 @@ from .config import Settings
 
 TOKEN_LIFE = timedelta(hours=1)
 CREDENTIALS = "SELECT (SELECT password_hash FROM owner), (SELECT value FROM settings WHERE name = 'session_epoch')"  # One statement, so one snapshot.
+SESSION_STATE = (
+    "SELECT (SELECT value FROM settings WHERE name = 'session_epoch'),"
+    " EXISTS (SELECT 1 FROM ended_sessions WHERE sid = ?)"
+)
 MIN_PASSWORD = 12
 MAX_PASSWORD = 1024
 PASSWORD_LENGTH = f"Use a password of {MIN_PASSWORD} to {MAX_PASSWORD} characters."
@@ -125,6 +129,20 @@ def end_sessions(conn: sqlite3.Connection) -> None:
     conn.execute(
         "INSERT INTO settings (name, value) VALUES ('session_epoch', '1')"
         " ON CONFLICT (name) DO UPDATE SET value = CAST(value AS INTEGER) + 1"
+    )
+
+
+def session_state(conn: sqlite3.Connection, sid: str) -> tuple[int, bool]:
+    """Return the session epoch, and True if a logout ended this session. One statement."""
+    row = conn.execute(SESSION_STATE, (sid,)).fetchone()
+    return int(row[0] or 0), bool(row[1])
+
+
+def end_session(conn: sqlite3.Connection, sid: str, ends_at: int) -> None:
+    """End one session until its cookie expires. Delete the rows of the cookies that expired."""
+    conn.execute("DELETE FROM ended_sessions WHERE ends_at < ?", (int(clock.now().timestamp()),))
+    conn.execute(
+        "INSERT OR IGNORE INTO ended_sessions (sid, ends_at) VALUES (?, ?)", (sid, ends_at)
     )
 
 

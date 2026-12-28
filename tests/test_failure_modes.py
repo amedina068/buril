@@ -124,13 +124,14 @@ def test_a_password_change_ends_the_sessions_of_the_old_password(app_client, cap
     assert app_client.post("/admin/api/login", json=login, headers=ORIGIN).status_code == 401
 
 
-def test_log_out_ends_the_sessions_on_all_devices(app_client):
+def test_log_out_ends_only_the_session_of_this_browser(app_client):
     first = setup(app_client, "first password")
     login = {"password": "first password"}
     assert app_client.post("/admin/api/login", json=login, headers=ORIGIN).status_code == 204
     second = app_client.cookies[auth.COOKIE]
     assert app_client.post("/admin/api/logout", headers=ORIGIN).status_code == 204
-    assert (session_status(app_client, first), session_status(app_client, second)) == (401, 401)
+    # A copy of the second cookie, for example a stolen one, also stops working.
+    assert (session_status(app_client, first), session_status(app_client, second)) == (204, 401)
 
 
 # --- A proxy user name with quotes, newlines and @ ------------------------------------
