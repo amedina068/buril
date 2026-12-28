@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 schema=$(mktemp --suffix=.json)
 trap 'rm -f "$schema"' EXIT
-uv run --frozen python -c 'import json; from pyscrap.admin.routers import openapi; print(json.dumps(openapi()))' >"$schema"
+uv run --frozen python -c 'import json; from buril.admin.routers import openapi; print(json.dumps(openapi()))' >"$schema"
 options=(--root-types --root-types-no-schema-prefix --export-type)
 # ESLint checks the code that people write, not this output.
 {

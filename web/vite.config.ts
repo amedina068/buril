@@ -7,9 +7,9 @@ import { defineConfig } from 'vitest/config'
 import { budget } from './budget.ts'
 import { PRODUCT_NAME } from './src/brand.ts'
 
-// The dev server sends the API calls to `pyscrap serve`. PYSCRAP_API changes its address.
+// The dev server sends the API calls to `buril serve`. BURIL_API changes its address.
 // changeOrigin stays false, so the browser Origin header gets to the CSRF check with no change.
-const target = loadEnv('development', '.', 'PYSCRAP_')['PYSCRAP_API'] || 'http://127.0.0.1:8080'
+const target = loadEnv('development', '.', 'BURIL_')['BURIL_API'] || 'http://127.0.0.1:8080'
 const api = { target, changeOrigin: false }
 
 // The footer shows the version of the server. The Docker web stage copies pyproject.toml for it.
@@ -38,7 +38,7 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
-    outDir: '../src/pyscrap/static',
+    outDir: '../src/buril/static',
     emptyOutDir: true,
     // The server sends the CSP default-src 'self'. Thus the build must not have
     // inline scripts or data: URLs.

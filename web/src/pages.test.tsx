@@ -92,7 +92,7 @@ test('a setup error from the server is linked to the field and keeps the focus t
 test.each([
   [401, 'Wrong password.', 'password'],
   [429, 'Too many failed attempts. Try again in 7 minutes.', ''],
-  [421, 'pyscrap does not accept this host name. Add the name to PYSCRAP_ALLOWED_HOSTS.', ''],
+  [421, 'buril does not accept this host name. Add the name to BURIL_ALLOWED_HOSTS.', ''],
 ])('login shows the %i message', async (status, message, field) => {
   history.replaceState(null, '', '/login')
   answers([status, { message, field }])

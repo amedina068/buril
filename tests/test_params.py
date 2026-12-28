@@ -1,10 +1,10 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from pyscrap import owner
-from pyscrap.app import app
-from pyscrap.config import settings
-from pyscrap.params import UNSUPPORTED, ParamError, parse_scrape_params
+from buril import owner
+from buril.app import app
+from buril.config import settings
+from buril.params import UNSUPPORTED, ParamError, parse_scrape_params
 
 URL = "https://example.com/"
 

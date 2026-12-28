@@ -13,8 +13,8 @@ import httpx
 import pytest
 from fixtures.cli import run
 
-from pyscrap import cli, db, keyfile, owner
-from pyscrap.config import Settings, settings
+from buril import cli, db, keyfile, owner
+from buril.config import Settings, settings
 
 
 def test_no_subcommand_runs_serve():
@@ -33,9 +33,9 @@ def test_bad_input_exits_2_with_one_json_object(argv, capsys):
 
 def start_serve(tmp_path, port: int = 0) -> subprocess.Popen:
     """Start serve in a new process. Return when the ready line prints."""
-    env = {**os.environ, "PYSCRAP_PORT": str(port), "PYSCRAP_DATA_DIR": str(tmp_path / "data")}
+    env = {**os.environ, "BURIL_PORT": str(port), "BURIL_DATA_DIR": str(tmp_path / "data")}
     env.pop("FORWARDED_ALLOW_IPS", None)
-    code = "import sys; from pyscrap.cli import main; sys.exit(main())"
+    code = "import sys; from buril.cli import main; sys.exit(main())"
     server = subprocess.Popen(
         [sys.executable, "-c", code], cwd=tmp_path, env=env, stderr=subprocess.PIPE, text=True
     )
@@ -92,7 +92,7 @@ def test_serve_passes_forwarded_allow_ips_from_dot_env_and_the_env_wins(monkeypa
 def test_a_read_only_parent_gets_a_fix_for_the_parent(monkeypatch, tmp_path, capsys):
     parent = tmp_path / "ro"
     parent.mkdir(mode=0o500)
-    monkeypatch.setenv("PYSCRAP_DATA_DIR", str(parent / "data"))
+    monkeypatch.setenv("BURIL_DATA_DIR", str(parent / "data"))
     assert cli.main(["serve", "--json"]) == 1
     [problem] = json.loads(capsys.readouterr().out)["errors"]
     assert problem["fix"].endswith(f"install -d -m 700 -o {os.getuid()} {parent / 'data'}")
@@ -104,7 +104,7 @@ def test_a_read_only_file_system_gets_the_mount_fix(monkeypatch, tmp_path):
 
     monkeypatch.setattr(cli.tempfile, "TemporaryFile", read_only)
     problem = cli.write_problem(tmp_path)
-    assert problem["message"] == f"pyscrap cannot write to {tmp_path}: Read-only file system."
+    assert problem["message"] == f"buril cannot write to {tmp_path}: Read-only file system."
     assert problem["fix"] == f"Mount {tmp_path} read-write."
 
 
@@ -115,7 +115,7 @@ def test_a_sqlite_error_in_boot_exits_1(monkeypatch, capsys):
     monkeypatch.setattr(db, "migrate", broken)
     assert cli.main(["serve", "--json"]) == 1
     [problem] = json.loads(capsys.readouterr().out)["errors"]
-    fix = "Run pyscrap doctor to check the data dir and the database."
+    fix = "Run buril doctor to check the data dir and the database."
     assert problem == {"code": "boot_failed", "message": "disk I/O error", "fix": fix}
 
 
@@ -161,9 +161,9 @@ def test_a_failed_chromium_path_launch_names_the_path(monkeypatch):
         raise RuntimeError("Executable doesn't exist")
 
     monkeypatch.setitem(cli.LAUNCHERS, "chromium", (fail, "uv run playwright install chromium"))
-    monkeypatch.setenv("PYSCRAP_CHROMIUM_PATH", "/opt/none/chromium")
+    monkeypatch.setenv("BURIL_CHROMIUM_PATH", "/opt/none/chromium")
     fix = cli.launch_problem("chromium", settings())["fix"]
-    assert "PYSCRAP_CHROMIUM_PATH=/opt/none/chromium" in fix
+    assert "BURIL_CHROMIUM_PATH=/opt/none/chromium" in fix
 
 
 def test_a_full_key_error_shows_only_8_chars_of_the_ref(capsys):
@@ -201,8 +201,8 @@ def test_owner_reset_ends_the_sessions_and_prints_a_setup_url(app_client, capsys
 def test_serve_warns_about_a_short_env_key_on_a_public_bind(
     monkeypatch, capsys, host, env_keys, warned
 ):
-    monkeypatch.setenv("PYSCRAP_HOST", host)
-    monkeypatch.setenv("PYSCRAP_API_KEYS", env_keys)
+    monkeypatch.setenv("BURIL_HOST", host)
+    monkeypatch.setenv("BURIL_API_KEYS", env_keys)
     monkeypatch.setattr(cli._ReadyServer, "run", lambda self: None)
     assert cli.main(["serve"]) == 0
     err = capsys.readouterr().err
@@ -261,7 +261,7 @@ def test_key_revoke_with_a_full_key_names_the_prefix_and_revokes_nothing(capsys)
 )
 def test_an_argparse_error_names_the_command_and_its_help(capsys, argv, command, fix):
     code, out = run(capsys, *argv)
-    assert (code, out["command"], out["errors"][0]["fix"]) == (2, command, f"Run pyscrap {fix}.")
+    assert (code, out["command"], out["errors"][0]["fix"]) == (2, command, f"Run buril {fix}.")
 
 
 def test_a_limit_that_is_not_a_number_says_so(capsys):
@@ -272,7 +272,7 @@ def test_a_limit_that_is_not_a_number_says_so(capsys):
 @pytest.mark.parametrize(
     ("argv", "fix"),
     [
-        (["--name", "playground"], "Use a name such as crawler: pyscrap key:create --name crawler"),
+        (["--name", "playground"], "Use a name such as crawler: buril key:create --name crawler"),
         (["--name", "x", "--quota", "0"], "Use a whole number above 0, or leave out --quota."),
         (
             ["--name", "x", "--concurrency", "0"],
@@ -336,6 +336,4 @@ def test_a_failed_doctor_fix_has_a_fix(monkeypatch, capsys):
     monkeypatch.setattr(cli, "LAUNCHERS", {})
     errors = run(capsys, "doctor", "--fix")[1]["errors"]
     [problem] = [item for item in errors if item["code"] == "fix_failed"]
-    assert (
-        problem["fix"] == "Correct the cause in the message, then run pyscrap doctor --fix again."
-    )
+    assert problem["fix"] == "Correct the cause in the message, then run buril doctor --fix again."

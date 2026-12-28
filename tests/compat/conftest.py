@@ -4,13 +4,13 @@ import socket
 
 import pytest
 
-from pyscrap.config import settings
+from buril.config import settings
 
 
 @pytest.fixture(autouse=True)
 def no_host_interval(isolated, monkeypatch):
     """Every compat request goes to 127.0.0.1, so remove the wait between two requests."""
-    monkeypatch.setenv("PYSCRAP_PER_HOST_INTERVAL", "0")
+    monkeypatch.setenv("BURIL_PER_HOST_INTERVAL", "0")
     settings.cache_clear()
 
 

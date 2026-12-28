@@ -5,8 +5,8 @@ import json
 import pytest
 from test_admin_auth import ORIGIN, PASSWORD, login
 
-from pyscrap import cli, cloudflare, fetch, owner
-from pyscrap.config import settings
+from buril import cli, cloudflare, fetch, owner
+from buril.config import settings
 
 
 @pytest.fixture

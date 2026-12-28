@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from pyscrap.admin import routers
+from buril.admin import routers
 
 
 def _answer(operation: dict) -> dict | None:

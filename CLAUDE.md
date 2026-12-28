@@ -1,4 +1,4 @@
-# pyscrap: rules for coding agents
+# buril: rules for coding agents
 
 These rules record traps that cost time before. Read README.md and CONTRIBUTING.md first.
 
@@ -8,7 +8,7 @@ These rules record traps that cost time before. Read README.md and CONTRIBUTING.
 - Do not lower the coverage floor or add a `noqa` to pass the gate. If a `noqa` is necessary, write the reason on the same line.
 - If you change a browser path, also run `uv run pytest -q -m browser`.
 - If you change SSRF or browser launch code, also run `scripts/image-smoke.sh`. The image Chromium is not your system Chromium.
-- Give every pytest marker a CI job that selects it and fails on skip (`PYSCRAP_REQUIRE_BROWSERS=1`).
+- Give every pytest marker a CI job that selects it and fails on skip (`BURIL_REQUIRE_BROWSERS=1`).
 - Do not assert wall time over a browser launch. Warm the browser before the timed window starts.
 - If a test mocks a cleanup or I/O step, also test a mock that fails.
 

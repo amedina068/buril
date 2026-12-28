@@ -1,11 +1,22 @@
 #!/usr/bin/env bash
-# Install pyscrap with Docker: run the image on 127.0.0.1:8080 and print the setup URL.
+# Install buril with Docker: run the image on 127.0.0.1:8080 and print the setup URL.
 # Usage: install.sh [--non-interactive] [--dry-run]
-# PYSCRAP_VERSION pins a release, for example PYSCRAP_VERSION=0.1.0. The default is latest.
+# BURIL_VERSION pins a release, for example BURIL_VERSION=0.2.0. The default is latest.
 set -euo pipefail
 
-NAME=pyscrap
-IMAGE="ghcr.io/amedina068/pyscrap:${PYSCRAP_VERSION:-latest}"
+NAME=buril
+# The container name of version 0.1, when the product name was pyscrap.
+OLD_NAME=pyscrap
+# The volume keeps its 0.1 name. A new name gives an upgrade an empty /data.
+VOLUME=pyscrap
+# Version 0.2 also reads the old name PYSCRAP_VERSION.
+if [[ -n "${PYSCRAP_VERSION:-}" && -n "${BURIL_VERSION:-}" ]]; then
+  echo "! PYSCRAP_VERSION has no effect, because BURIL_VERSION is set." >&2
+elif [[ -n "${PYSCRAP_VERSION:-}" ]]; then
+  echo "! PYSCRAP_VERSION is an old name. Rename it to BURIL_VERSION." >&2
+  BURIL_VERSION=$PYSCRAP_VERSION
+fi
+IMAGE="ghcr.io/amedina068/buril:${BURIL_VERSION:-latest}"
 HEALTH_TIMEOUT=90
 INTERACTIVE=1
 DRY_RUN=0
@@ -66,13 +77,17 @@ container_exists() {
 }
 
 start_container() {
+  if ! ((DRY_RUN)) && docker container inspect "$OLD_NAME" >/dev/null 2>&1; then
+    fail "The container $OLD_NAME of version 0.1 exists." \
+      "Run: docker stop -t 30 $OLD_NAME && docker rm $OLD_NAME. The volume $VOLUME keeps the data."
+  fi
   if container_exists; then
     local image
     image=$(docker inspect -f '{{.Config.Image}}' "$NAME")
     if [[ "$image" != "$IMAGE" ]]; then
       echo "! The container $NAME uses $image, not $IMAGE." >&2
       echo "  To change the image: docker rm -f $NAME, then run install.sh again." >&2
-      echo "  The volume pyscrap keeps the data." >&2
+      echo "  The volume $VOLUME keeps the data." >&2
     fi
     confirm "A container named $NAME exists. Start it?"
     run docker start "$NAME"
@@ -80,7 +95,7 @@ start_container() {
   fi
   confirm "Run $IMAGE on http://127.0.0.1:8080?"
   run docker run -d --name "$NAME" --restart unless-stopped --stop-timeout 30 \
-    -p 127.0.0.1:8080:8080 -v pyscrap:/data \
+    -p 127.0.0.1:8080:8080 -v "$VOLUME:/data" \
     --shm-size=1g --cap-drop ALL --security-opt no-new-privileges \
     --memory 3g --pids-limit 1024 --tmpfs /tmp:size=512m "$IMAGE"
 }
@@ -102,8 +117,8 @@ wait_for_health() {
   local waited=0
   until stopped_early && docker exec "$NAME" python -c \
     "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)" \
-    >/dev/null 2>&1 && grep -q "pyscrap is ready" <<<"$(start_logs)"; do
-    ((waited < HEALTH_TIMEOUT)) || fail "pyscrap did not start in ${HEALTH_TIMEOUT}s." \
+    >/dev/null 2>&1 && grep -q "buril is ready" <<<"$(start_logs)"; do
+    ((waited < HEALTH_TIMEOUT)) || fail "buril did not start in ${HEALTH_TIMEOUT}s." \
       "Read the log: docker logs $NAME"
     sleep 2
     waited=$((waited + 2))
@@ -117,7 +132,7 @@ print_url() {
   if [[ -n "$line" ]]; then
     echo "$line"
   else
-    echo "pyscrap runs. An owner exists, so open http://localhost:8080 and log in."
+    echo "buril runs. An owner exists, so open http://localhost:8080 and log in."
   fi
 }
 

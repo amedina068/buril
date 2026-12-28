@@ -1,4 +1,4 @@
-"""The pyscrap command line. `pyscrap` with no subcommand runs `serve`.
+"""The buril command line. `buril` with no subcommand runs `serve`.
 
 With --json, a command prints one JSON object on stdout. Messages go to stderr.
 Exit codes: 0 success or no change, 1 a check or action failed, 2 bad input, 3 conflict.
@@ -48,14 +48,14 @@ def _whole_number(value: str) -> int:
         raise argparse.ArgumentTypeError(f"Use a whole number, not {value!r}.") from None
 
 
-SETTINGS_HELP = "Settings come from PYSCRAP_* environment variables. See README.md, Settings."
+SETTINGS_HELP = "Settings come from BURIL_* environment variables. See README.md, Settings."
 EXIT_CODES = "Exit codes: 0 success, 1 failed, 2 bad input, 3 conflict."
 
 
 def _parser() -> argparse.ArgumentParser:
     common = _Parser(add_help=False)
     common.add_argument("--json", action="store_true", help="print one JSON object on stdout")
-    parser = _Parser(prog="pyscrap", epilog=f"{SETTINGS_HELP} {EXIT_CODES}")
+    parser = _Parser(prog="buril", epilog=f"{SETTINGS_HELP} {EXIT_CODES}")
     commands = parser.add_subparsers(dest="command")
 
     def add(name: str, summary: str) -> argparse.ArgumentParser:
@@ -128,7 +128,7 @@ def write_problem(data_dir: Path) -> dict[str, str] | None:
         if exc.errno == errno.EROFS:
             fix = f"Mount {folder} read-write."
         return error(
-            "data_dir_not_writable", f"pyscrap cannot write to {folder}: {exc.strerror}.", fix
+            "data_dir_not_writable", f"buril cannot write to {folder}: {exc.strerror}.", fix
         )
 
 
@@ -143,12 +143,12 @@ class _ReadyServer(uvicorn.Server):
         try:
             url = await database.write(new_setup_url)
         except (OSError, sqlite3.Error) as exc:
-            print(f"✗ pyscrap cannot write the setup token: {exc}", file=sys.stderr)
+            print(f"✗ buril cannot write the setup token: {exc}", file=sys.stderr)
             self.should_exit = self.failed = True
             return
         finally:
             database.close()
-        print(f"✓ pyscrap is ready ({time.monotonic() - self.started_at:.1f}s)", file=sys.stderr)
+        print(f"✓ buril is ready ({time.monotonic() - self.started_at:.1f}s)", file=sys.stderr)
         # The setup line is the last startup line. No other line prints the token.
         if url:
             print(owner.setup_line(url), file=sys.stderr)
@@ -167,7 +167,7 @@ def boot_problem(config: Settings) -> dict[str, str] | None:
     except (db.SchemaTooNewError, keyfile.KeyFileError) as exc:
         return error("boot_failed", str(exc))  # The message holds the fix.
     except sqlite3.Error as exc:
-        fix = "Run pyscrap doctor to check the data dir and the database."
+        fix = "Run buril doctor to check the data dir and the database."
         return error("boot_failed", str(exc), fix)
     except OSError as exc:
         uid = os.getuid()
@@ -191,17 +191,17 @@ def serve(args: argparse.Namespace) -> int:
     weak = [f"env:{n}" for n, key in enumerate(config.api_keys, 1) if len(key) < MIN_PUBLIC_KEY_LEN]
     if config.host == "0.0.0.0" and weak:  # noqa: S104 (a compare, not a bind)
         print(
-            "! pyscrap listens on 0.0.0.0, and these env keys have fewer than"
+            "! buril listens on 0.0.0.0, and these env keys have fewer than"
             f" {MIN_PUBLIC_KEY_LEN} chars: {', '.join(weak)}. Use longer keys.",
             file=sys.stderr,
         )
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     # The access log is off because the query string holds the api_key.
-    # pyscrap.scrape logs one line per request without the key.
+    # buril.scrape logs one line per request without the key.
     server = _ReadyServer(
         uvicorn.Config(
-            "pyscrap.app:app",
+            "buril.app:app",
             host=config.host,
             port=config.port,
             log_level="info",
@@ -242,8 +242,8 @@ def db_problem(path: Path) -> tuple[dict[str, int | bool], dict[str, str] | None
     try:
         return read_db(path), None
     except sqlite3.Error as exc:
-        fix = "Run pyscrap serve one time. It creates the database."
-        return {}, error("database", f"pyscrap cannot read {path}: {exc}.", fix)
+        fix = "Run buril serve one time. It creates the database."
+        return {}, error("database", f"buril cannot read {path}: {exc}.", fix)
 
 
 async def _playwright_chromium() -> str:
@@ -275,7 +275,7 @@ def status(args: argparse.Namespace) -> int:
     config = settings()
     counts, problem = db_problem(config.db_path)
     browsers = {"chromium": chromium_present(config), "camoufox": camoufox_present()}
-    data: dict[str, object] = {"version": version("pyscrap"), "data_dir": str(config.data_dir)}
+    data: dict[str, object] = {"version": version("buril"), "data_dir": str(config.data_dir)}
     data |= {"database_ok": problem is None, **counts, "browsers": browsers}
     from . import fetch  # Here, because fetch loads Playwright.
 
@@ -317,7 +317,7 @@ LAUNCHERS = {
 def launch_problem(name: str, config: Settings) -> dict[str, str] | None:
     launch, fix = LAUNCHERS[name]
     if name == "chromium" and config.chromium_path:
-        fix = f"Set PYSCRAP_CHROMIUM_PATH={config.chromium_path} to a Chromium binary, or unset it."
+        fix = f"Set BURIL_CHROMIUM_PATH={config.chromium_path} to a Chromium binary, or unset it."
     try:
         asyncio.run(asyncio.wait_for(launch(config), 60))
     except Exception as exc:  # noqa: BLE001 (doctor reports each launch failure as a check)
@@ -326,7 +326,7 @@ def launch_problem(name: str, config: Settings) -> dict[str, str] | None:
     return None
 
 
-# A clock before the first release of pyscrap is wrong.
+# A clock before the first release of buril is wrong.
 EARLIEST = datetime(2026, 1, 1, tzinfo=UTC)
 SET_TIME = "Set the system time, for example: sudo timedatectl set-ntp true"
 
@@ -339,9 +339,9 @@ def doctor(args: argparse.Namespace) -> int:
             config.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
             keyfile.load_secret_key(config.data_dir)
         except (OSError, keyfile.KeyFileError) as exc:
-            fix = "Correct the cause in the message, then run pyscrap doctor --fix again."
+            fix = "Correct the cause in the message, then run buril doctor --fix again."
             errors.append(error("fix_failed", str(exc), fix))
-    missing = error("data_dir", f"{config.data_dir} does not exist.", "Run pyscrap doctor --fix.")
+    missing = error("data_dir", f"{config.data_dir} does not exist.", "Run buril doctor --fix.")
     late = error("clock", f"The system clock shows {clock.iso(clock.now())}.", SET_TIME)
     found = {
         "data_dir": None if config.data_dir.is_dir() else missing,
@@ -384,7 +384,7 @@ FLAGS = {"monthly_quota": "--quota", "max_concurrency": "--concurrency"}
 def _input_problem(exc: keys.KeyInputError) -> dict[str, str]:
     """Put the keys.create text in terminal words. The web form text says "leave it empty"."""
     if exc.field not in FLAGS:
-        fix = "Use a name such as crawler: pyscrap key:create --name crawler"
+        fix = "Use a name such as crawler: buril key:create --name crawler"
         return error("bad_input", f"--name: {exc}", fix)
     flag = FLAGS[exc.field]
     message = f"{flag} must be a whole number from 1 to {keys.MAX_INT}."
@@ -398,7 +398,7 @@ def key_create(args: argparse.Namespace) -> int:
         return emit(args.command, {}, [_input_problem(exc)], 2, as_json=args.json)
     except BootFailed as exc:
         return emit(args.command, {}, [exc.problem], as_json=args.json)
-    print("Copy the key now. pyscrap shows it only one time.", file=sys.stderr)
+    print("Copy the key now. buril shows it only one time.", file=sys.stderr)
     return emit(args.command, key, [], text=key["key"], as_json=args.json)
 
 
@@ -420,7 +420,7 @@ def key_list(args: argparse.Namespace) -> int:
 
 
 def key_revoke(args: argparse.Namespace) -> int:
-    see = "Run pyscrap key:list to see the ids and prefixes."
+    see = "Run buril key:list to see the ids and prefixes."
     if args.ref.startswith("psk_") and len(args.ref) > 8:
         # Only 8 chars, so that the full key does not go to a log or a terminal history.
         fix = f"Use its id or its 8-character prefix: {args.ref[:8]}."
@@ -460,7 +460,7 @@ def setup_url(args: argparse.Namespace) -> int:
     except BootFailed as exc:
         return emit(args.command, {}, [exc.problem], as_json=args.json)
     if url is None:
-        fix = "Run pyscrap owner:reset to remove the owner."
+        fix = "Run buril owner:reset to remove the owner."
         problem = error("owner_exists", "This instance already has an owner.", fix)
         return emit(args.command, {}, [problem], 3, as_json=args.json)
     return emit(args.command, {"setup_url": url}, [], text=url, as_json=args.json)
@@ -512,10 +512,10 @@ def setting_problems(exc: ValidationError | SettingsError) -> list[dict[str, str
     if isinstance(exc, SettingsError):
         # pydantic-settings parses only the list settings as JSON.
         field = re.search(r'field "(\w+)"', str(exc))
-        name = f"PYSCRAP_{field[1].upper()}" if field else "A PYSCRAP_ variable"
+        name = f"BURIL_{field[1].upper()}" if field else "A BURIL_ variable"
         return [error("bad_setting", f'{name}: Use a JSON list, for example ["<key>"].', fix)]
     return [
-        error("bad_setting", f"PYSCRAP_{str(item['loc'][0]).upper()}: {item['msg']}.", fix)
+        error("bad_setting", f"BURIL_{str(item['loc'][0]).upper()}: {item['msg']}.", fix)
         for item in exc.errors()
     ]
 
@@ -526,7 +526,7 @@ def main(argv: list[str] | None = None) -> int:
         args = parse(argv)
     except BadInput as exc:
         command = next((arg for arg in argv if arg in COMMANDS), "")
-        fix = f"Run pyscrap {command} --help." if command else "Run pyscrap --help."
+        fix = f"Run buril {command} --help." if command else "Run buril --help."
         return emit(command, {}, [error("bad_input", str(exc), fix)], 2, as_json="--json" in argv)
     try:
         settings()

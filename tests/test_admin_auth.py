@@ -7,10 +7,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from pyscrap import db, owner
-from pyscrap.admin import auth, routers
-from pyscrap.app import create_app
-from pyscrap.config import settings
+from buril import db, owner
+from buril.admin import auth, routers
+from buril.app import create_app
+from buril.config import settings
 
 ORIGIN = {"origin": "http://testserver"}
 PASSWORD = "twelve chars"
@@ -138,7 +138,7 @@ def test_a_write_with_an_unknown_host_gets_421_and_no_failure_counts(owned):
     assert owned.app.state.login_failures == {}
     assert login(owned).status_code == 204
     assert owned.post("/admin/api/logout", headers=REBIND).status_code == 421
-    assert "PYSCRAP_ALLOWED_HOSTS" in refused.json()["message"]
+    assert "BURIL_ALLOWED_HOSTS" in refused.json()["message"]
 
 
 @pytest.mark.parametrize(
@@ -162,7 +162,7 @@ def test_ip_and_localhost_hosts_pass_and_a_name_must_be_listed(host, allowed):
 
 
 def test_the_allowed_host_names_come_from_the_environment(owned, monkeypatch):
-    monkeypatch.setenv("PYSCRAP_ALLOWED_HOSTS", "rebind.attacker.example")
+    monkeypatch.setenv("BURIL_ALLOWED_HOSTS", "rebind.attacker.example")
     settings.cache_clear()
     assert owned.post("/admin/api/login", json={}, headers=REBIND).status_code == 401
 

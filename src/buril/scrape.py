@@ -22,7 +22,7 @@ from .extract import _SKIP_TEXT, RuleError, extract
 from .params import ScrapeParams
 from .redact import redact
 
-log = logging.getLogger("pyscrap")
+log = logging.getLogger("buril")
 
 
 # A scraped page must not run script on the origin of this server.
@@ -31,7 +31,7 @@ SANDBOX = {"Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosn
 # extract_rules and return_page_text run in these threads, so a large page or a slow
 # XPath does not stop the event loop.
 # A thread cannot be killed: past the deadline the request ends, but the XPath runs on.
-_extract_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pyscrap-extract")
+_extract_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="buril-extract")
 
 
 def error_response(status: int, message: str) -> JSONResponse:
@@ -91,7 +91,7 @@ async def run_scrape(
         outcome = replace(outcome, transport=transport)
         outcome = await _scrape(p, headers, proxy)
     except Exception as exc:  # noqa: BLE001 - an unexpected error is a 500 with a log line
-        message = f"pyscrap failed: {type(exc).__name__}: {exc}"
+        message = f"buril failed: {type(exc).__name__}: {exc}"
         message = proxy.hide(message) if proxy else message
         # No traceback: its text can hold a secret that redact() cannot reach.
         log.error("unexpected error js=%s transport=%s %s", p.render_js, transport, redact(message))

@@ -5,9 +5,9 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 
-from pyscrap import cli, cloudflare, db, fetch, requestlog
-from pyscrap.app import create_app
-from pyscrap.config import settings
+from buril import cli, cloudflare, db, fetch, requestlog
+from buril.app import create_app
+from buril.config import settings
 
 
 def stop_at_once(monkeypatch) -> list:
@@ -22,7 +22,7 @@ def stop_at_once(monkeypatch) -> list:
 
 
 def test_read_only_data_dir_exits_1_with_the_fix(monkeypatch, capsys):
-    monkeypatch.setenv("PYSCRAP_PORT", "0")
+    monkeypatch.setenv("BURIL_PORT", "0")
     stop_at_once(monkeypatch)
     data = settings().data_dir
     data.mkdir(parents=True)
@@ -32,11 +32,11 @@ def test_read_only_data_dir_exits_1_with_the_fix(monkeypatch, capsys):
     finally:
         data.chmod(0o700)
     assert "chown" in capsys.readouterr().err
-    assert not (data / "pyscrap.db").exists()
+    assert not (data / "buril.db").exists()
 
 
 def test_serve_boots_and_prints_ready_last(monkeypatch, capsys):
-    monkeypatch.setenv("PYSCRAP_PORT", "0")
+    monkeypatch.setenv("BURIL_PORT", "0")
     configs = stop_at_once(monkeypatch)
     assert cli.main([]) == 0
     assert (configs[0].timeout_graceful_shutdown, configs[0].access_log) == (15, False)
@@ -44,7 +44,7 @@ def test_serve_boots_and_prints_ready_last(monkeypatch, capsys):
     # The seam stops the server at once, so the shutdown lines follow the startup lines.
     lines = capsys.readouterr().err.splitlines()
     ready = next(i for i, line in enumerate(lines) if line.startswith("✓"))
-    assert re.fullmatch(r"✓ pyscrap is ready \(\d+\.\ds\)", lines[ready])
+    assert re.fullmatch(r"✓ buril is ready \(\d+\.\ds\)", lines[ready])
     assert "Uvicorn running on" in lines[ready - 1]
 
 
@@ -62,7 +62,7 @@ def test_shutdown_closes_the_browsers_then_the_database(monkeypatch):
     close_db = db.Database.close
     monkeypatch.setattr(db.Database, "close", lambda self: (calls.append("db"), close_db(self)))
     with TestClient(create_app()) as client:
-        assert client.app.state.db.path.name == "pyscrap.db"
+        assert client.app.state.db.path.name == "buril.db"
     assert calls == ["chromium", "camoufox", "db"]
 
 
@@ -89,7 +89,7 @@ def test_a_dead_browser_driver_still_drains_the_log(monkeypatch, caplog, secret)
     conn = db.connect(settings().db_path)
     assert conn.execute("SELECT COUNT(*) FROM request_log").fetchone()[0] == 1
     conn.close()
-    [record] = [r for r in caplog.records if r.name == "pyscrap"]
+    [record] = [r for r in caplog.records if r.name == "buril"]
     message = record.getMessage()
     assert message.startswith("shutdown: chromium close failed: the handler is closed")
     assert "u:p" not in message

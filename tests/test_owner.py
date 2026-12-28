@@ -6,8 +6,8 @@ import pytest
 import uvicorn
 from fixtures.cli import run
 
-from pyscrap import cli, db, owner
-from pyscrap.config import settings
+from buril import cli, db, owner
+from buril.config import settings
 
 
 def file_token() -> str:
@@ -25,8 +25,8 @@ def test_serve_prints_the_setup_url_last_while_no_owner_exists(monkeypatch, caps
         pass
 
     monkeypatch.setattr(uvicorn.Server, "main_loop", main_loop)
-    monkeypatch.setenv("PYSCRAP_HOST", "0.0.0.0")
-    monkeypatch.setenv("PYSCRAP_PORT", "0")
+    monkeypatch.setenv("BURIL_HOST", "0.0.0.0")
+    monkeypatch.setenv("BURIL_PORT", "0")
     assert cli.main([]) == 0
     token = file_token()
     assert stat.S_IMODE(owner.token_path(settings().data_dir).stat().st_mode) == 0o600
@@ -47,11 +47,11 @@ def test_a_failed_token_write_at_startup_exits_1(monkeypatch, capsys):
         raise PermissionError(13, "Permission denied")
 
     monkeypatch.setattr(owner, "new_token", denied)
-    monkeypatch.setenv("PYSCRAP_PORT", "0")
+    monkeypatch.setenv("BURIL_PORT", "0")
     assert cli.main([]) == 1
     err = capsys.readouterr().err
     assert "Traceback" not in err
-    assert "✗ pyscrap cannot write the setup token" in err
+    assert "✗ buril cannot write the setup token" in err
 
 
 def test_setup_url_and_install_write_a_new_token(capsys):

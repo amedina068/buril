@@ -8,7 +8,7 @@ import pytest
 from fixtures.target import CHALLENGE
 from test_audit_cloudflare import FakePage, challenge_answer, use_page
 
-from pyscrap import cloudflare, fetch
+from buril import cloudflare, fetch
 
 SPANISH = (
     CHALLENGE.decode()

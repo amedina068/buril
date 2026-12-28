@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from pyscrap import db, fetch, keys, requestlog
+from buril import db, fetch, keys, requestlog
 
 CHUNK = 256 * 1024
 MESSAGE = "The target could not be read: the target sent more than 50 MB"

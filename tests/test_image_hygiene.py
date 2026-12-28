@@ -84,7 +84,7 @@ def test_a_page_passes_only_with_status_200_and_the_expected_text(canary):
     assert canary.judge(page, 200, "<p>other</p>") == "the expected text is not in the page"
 
 
-class _FakePyscrap(BaseHTTPRequestHandler):
+class _FakeBuril(BaseHTTPRequestHandler):
     """Send the marker only for the canary key and a URL with "pass". Else send 403."""
 
     def do_GET(self) -> None:
@@ -97,7 +97,7 @@ class _FakePyscrap(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def fake_base() -> Iterator[str]:
-    with ThreadingHTTPServer(("127.0.0.1", 0), _FakePyscrap) as server:
+    with ThreadingHTTPServer(("127.0.0.1", 0), _FakeBuril) as server:
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
         yield f"http://127.0.0.1:{server.server_address[1]}"

@@ -4,7 +4,7 @@ __pycache__/
 *.log
 .pytest_cache/
 node_modules/
-src/pyscrap/static/
+src/buril/static/
 data/
 .coverage
 web/coverage/

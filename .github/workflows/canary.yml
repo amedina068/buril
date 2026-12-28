@@ -19,13 +19,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build --platform linux/amd64 -t pyscrap:canary .
+      - run: docker build --platform linux/amd64 -t buril:canary .
       # The script uses only the Python standard library, so the runner Python can run it.
       - run: |
           key=$(openssl rand -hex 24)
           echo "::add-mask::$key"
           docker run -d --name canary -p 127.0.0.1:8080:8080 --shm-size=1g --cap-drop ALL \
-            --security-opt no-new-privileges -e "PYSCRAP_API_KEYS=[\"$key\"]" pyscrap:canary
+            --security-opt no-new-privileges -e "BURIL_API_KEYS=[\"$key\"]" buril:canary
           CANARY_API_KEY=$key python3 scripts/canary.py --base http://127.0.0.1:8080 --out canary.json
       # The setup line holds a token, so the log shows the other lines only.
       - if: always()

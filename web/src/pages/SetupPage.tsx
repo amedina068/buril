@@ -14,7 +14,7 @@ import { focusHeading, navigate } from '../useRoute'
 import { AuthLayout } from './LoginPage'
 
 // The tab keeps the token, so that a reload keeps the form. Storage can be blocked.
-const TOKEN_KEY = 'pyscrap-setup-token'
+const TOKEN_KEY = 'buril-setup-token'
 function storage(action: (store: Storage) => string | null | void): string | null {
   try {
     return action(sessionStorage) ?? null

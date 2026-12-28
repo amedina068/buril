@@ -1,8 +1,8 @@
 import pytest
 from fixtures.cli import run
 
-from pyscrap import cli
-from pyscrap.config import settings
+from buril import cli
+from buril.config import settings
 
 
 @pytest.fixture
@@ -31,7 +31,7 @@ def test_doctor_fix_creates_the_dir_and_the_secret_key_only(no_launch, capsys):
     data = settings().data_dir
     _code, out = run(capsys, "doctor", "--fix")
     assert (data / ".secrets" / "secret_key").exists()
-    assert not (data / "pyscrap.db").exists()
+    assert not (data / "buril.db").exists()
     assert out["data"]["checks"]["data_dir"] == "ok"
     assert out["data"]["checks"]["database"] == "fail"
 

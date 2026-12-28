@@ -1,11 +1,11 @@
 [project]
-name = "pyscrap"
+name = "buril"
 version = "0.1.1"
 description = "Self-hosted scraper API that accepts the ScrapingBee HTML API contract"
 readme = "README.md"
 license = "AGPL-3.0-only"
 authors = [
-    { name = "The pyscrap contributors" }
+    { name = "The buril contributors" }
 ]
 requires-python = ">=3.13"
 dependencies = [
@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.scripts]
-pyscrap = "pyscrap.cli:main"
+buril = "buril.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.4,<0.14.0"]
@@ -78,10 +78,10 @@ convention = "pep257"
               "PLW0603", "SLF001", "TRY", "S101", "S104", "S105", "S106", "S107", "S108",
               "S603", "S607", "S608"]
 "scripts/**" = ["INP001", "T201"]
-"src/pyscrap/cli.py" = ["T201", "PLC0415"]
-"src/pyscrap/cloudflare.py" = ["PLC0415", "PLW0603"]
-"src/pyscrap/fetch.py" = ["PLW0603"]
-"src/pyscrap/requestlog.py" = ["PLW0603"]
+"src/buril/cli.py" = ["T201", "PLC0415"]
+"src/buril/cloudflare.py" = ["PLC0415", "PLW0603"]
+"src/buril/fetch.py" = ["PLW0603"]
+"src/buril/requestlog.py" = ["PLW0603"]
 
 [tool.mypy]
 files = ["src"]
@@ -123,6 +123,6 @@ filterwarnings = ["error", "ignore::camoufox._warnings.LeakWarning"]
 
 [tool.coverage.run]
 branch = true
-source_pkgs = ["pyscrap"]
+source_pkgs = ["buril"]
 # Measure the code that runs in a child process, for example the serve tests.
 patch = ["subprocess"]

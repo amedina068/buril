@@ -18,13 +18,13 @@ pytestmark = pytest.mark.skipif(
 
 def test_dockerfile_runs_the_cli_as_a_user_and_never_allows_private_targets():
     text = (ROOT / "Dockerfile").read_text()
-    assert "PYSCRAP_ALLOW_PRIVATE" not in text
-    assert 'CMD ["pyscrap"]' in text
+    assert "BURIL_ALLOW_PRIVATE" not in text
+    assert 'CMD ["buril"]' in text
     assert 'ENTRYPOINT ["/usr/bin/tini", "--"]' in text
-    assert "USER pyscrap" in text
+    assert "USER buril" in text
     assert 'org.opencontainers.image.licenses="AGPL-3.0-only"' in text
-    assert "PYSCRAP_HOST=0.0.0.0" in text
-    assert "PYSCRAP_DATA_DIR=/data" in text
+    assert "BURIL_HOST=0.0.0.0" in text
+    assert "BURIL_DATA_DIR=/data" in text
     assert "HEALTHCHECK --start-period" in text
 
 
@@ -48,6 +48,50 @@ def test_install_dry_run_prints_the_localhost_bind():
     )
     assert "-p 127.0.0.1:8080:8080" in result.stdout
     assert "--shm-size=1g --cap-drop ALL --security-opt no-new-privileges" in result.stdout
+
+
+@pytest.mark.parametrize("name", ["docker-compose.yml", "docker-compose.image.yml"])
+def test_compose_keeps_the_volume_of_0_1(name):
+    """A new volume name gives an empty /data on docker compose up, so the name stays."""
+    text = (ROOT / name).read_text()
+    assert "      - pyscrap:/data" in text
+    assert text.endswith("volumes:\n  pyscrap:\n")
+
+
+def run_install(env: dict[str, str], *args: str) -> subprocess.CompletedProcess:
+    env = {"PATH": "/usr/bin:/bin", **env}
+    script, flags = ROOT / "install.sh", ["--non-interactive", *args]
+    return subprocess.run([script, *flags], capture_output=True, text=True, env=env, check=False)
+
+
+@pytest.mark.parametrize(
+    ("env", "image", "warning"),
+    [
+        ({}, "buril:latest", ""),
+        ({"PYSCRAP_VERSION": "0.1.1"}, "buril:0.1.1", "PYSCRAP_VERSION is an old name."),
+        ({"PYSCRAP_VERSION": "0.1.1", "BURIL_VERSION": "0.2.0"}, "buril:0.2.0", "no effect"),
+    ],
+)
+def test_install_reads_the_old_version_name_for_one_release(env, image, warning):
+    result = run_install(env, "--dry-run")
+    assert result.returncode == 0
+    assert "-v pyscrap:/data" in result.stdout
+    assert f"ghcr.io/amedina068/{image}" in result.stdout
+    assert warning in result.stderr
+    assert bool(warning) == ("PYSCRAP_VERSION" in result.stderr)
+
+
+def test_install_stops_when_the_container_of_0_1_exists(tmp_path):
+    """The old container holds the port. The fix keeps the volume."""
+    docker = tmp_path / "docker"
+    docker.write_text('#!/bin/sh\n[ "$1" = info ] || [ "$3" = pyscrap ]\n')
+    docker.chmod(0o755)
+
+    result = run_install({"PATH": f"{tmp_path}:/usr/bin:/bin"})
+
+    assert result.returncode == 1
+    assert "The container pyscrap of version 0.1 exists." in result.stderr
+    assert "docker stop -t 30 pyscrap && docker rm pyscrap" in result.stderr
 
 
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
@@ -99,7 +143,7 @@ def test_check_version_fails_on_a_branch_with_a_tag_name(tmp_path):
 
 def test_the_compat_smoke_runs_every_browser_test_and_fails_on_a_missing_browser():
     smoke = (ROOT / "scripts" / "image-smoke.sh").read_text()
-    assert "-e PYSCRAP_REQUIRE_BROWSERS=1" in smoke
+    assert "-e BURIL_REQUIRE_BROWSERS=1" in smoke
     assert "pytest -q -p no:cacheprovider -m browser tests" in smoke
 
 

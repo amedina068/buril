@@ -72,5 +72,5 @@ async def logout(request: Request) -> Response:
 def openapi() -> dict[str, Any]:
     """The schema of the admin routes. The app does not serve it. scripts/api-types.sh reads it."""
     return get_openapi(
-        title="pyscrap admin API", version="1", routes=[*public.routes, *private.routes]
+        title="buril admin API", version="1", routes=[*public.routes, *private.routes]
     )

@@ -2,8 +2,8 @@
 
 import pytest
 
-from pyscrap import db, owner, requestlog
-from pyscrap.config import settings
+from buril import db, owner, requestlog
+from buril.config import settings
 
 URL = "http://proxyuser:proxy-pw-S3CRET@127.0.0.1:3128"
 ROW = {"created_at": "2026-01-15T12:00:00Z", "key_id": None, "key_label": "env:1"}

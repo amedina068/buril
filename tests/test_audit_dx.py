@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from pyscrap import cli
-from pyscrap.config import Settings
+from buril import cli
+from buril.config import Settings
 
 FIX = "See the Settings table in README.md."
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,9 +28,9 @@ def repo_text(name: str) -> str:
 @pytest.mark.parametrize(
     ("name", "value", "text"),
     [
-        ("PYSCRAP_PORT", "abc", "valid integer"),
-        ("PYSCRAP_API_KEYS", "abc", "JSON list"),
-        ("PYSCRAP_BROWSER_CONCURRENCY", "0", "greater than or equal to 1"),
+        ("BURIL_PORT", "abc", "valid integer"),
+        ("BURIL_API_KEYS", "abc", "JSON list"),
+        ("BURIL_BROWSER_CONCURRENCY", "0", "greater than or equal to 1"),
     ],
 )
 def test_a_bad_setting_exits_2_with_the_variable_name_and_no_traceback(
@@ -49,7 +49,7 @@ def test_a_bad_setting_exits_2_with_the_variable_name_and_no_traceback(
 
 
 def test_a_bad_api_keys_value_is_not_printed(monkeypatch, capsys):
-    monkeypatch.setenv("PYSCRAP_API_KEYS", "psk_not-json-secret")
+    monkeypatch.setenv("BURIL_API_KEYS", "psk_not-json-secret")
     assert cli.main(["status"]) == 2
     out = capsys.readouterr()
     assert "psk_not-json-secret" not in out.out + out.err
@@ -58,14 +58,14 @@ def test_a_bad_api_keys_value_is_not_printed(monkeypatch, capsys):
 @pytest.mark.parametrize(
     ("name", "value"),
     [
-        ("PYSCRAP_BROWSER_CONCURRENCY", "0"),
-        ("PYSCRAP_STEALTH_CONCURRENCY", "-1"),
-        ("PYSCRAP_HTTP_CONCURRENCY", "0"),
-        ("PYSCRAP_PORT", "99999"),
-        ("PYSCRAP_PORT", "-1"),
-        ("PYSCRAP_LOG_RETENTION_DAYS", "0"),
-        ("PYSCRAP_PER_HOST_INTERVAL", "-0.5"),
-        ("PYSCRAP_TIMEOUT", "0"),
+        ("BURIL_BROWSER_CONCURRENCY", "0"),
+        ("BURIL_STEALTH_CONCURRENCY", "-1"),
+        ("BURIL_HTTP_CONCURRENCY", "0"),
+        ("BURIL_PORT", "99999"),
+        ("BURIL_PORT", "-1"),
+        ("BURIL_LOG_RETENTION_DAYS", "0"),
+        ("BURIL_PER_HOST_INTERVAL", "-0.5"),
+        ("BURIL_TIMEOUT", "0"),
     ],
 )
 def test_settings_refuse_values_that_hang_or_break_the_server(monkeypatch, name, value):
@@ -77,7 +77,7 @@ def test_settings_refuse_values_that_hang_or_break_the_server(monkeypatch, name,
 def test_settings_keep_the_values_that_the_tests_and_the_docs_use(monkeypatch):
     # Port 0 lets the OS pick a free port. The tests start serve with it.
     # The compat suite uses a timeout below 1 s.
-    values = [("PYSCRAP_PORT", "0"), ("PYSCRAP_PER_HOST_INTERVAL", "0"), ("PYSCRAP_TIMEOUT", "0.5")]
+    values = [("BURIL_PORT", "0"), ("BURIL_PER_HOST_INTERVAL", "0"), ("BURIL_TIMEOUT", "0.5")]
     for name, value in values:
         monkeypatch.setenv(name, value)
     config = Settings(_env_file=None)
@@ -120,7 +120,7 @@ def help_text(capsys, *argv: str) -> str:
 def test_command_help_says_what_it_does_and_where_the_settings_come_from(capsys, command, does):
     text = help_text(capsys, command)
     assert does in text
-    assert "Settings come from PYSCRAP_* environment variables. See README.md, Settings." in text
+    assert "Settings come from BURIL_* environment variables. See README.md, Settings." in text
 
 
 def test_top_level_help_lists_the_exit_codes(capsys):
@@ -152,8 +152,8 @@ def test_contributing_gives_the_fast_loop_the_secret_scan_and_the_dev_proxy_sett
     assert "uv run ruff check" in fast
     assert '-m "not browser" -n auto' in fast
     assert "scripts/gitleaks.sh history" in text
-    assert "PYSCRAP_API" in text
-    assert "PYSCRAP_API" in repo_text("web/vite.config.ts")
+    assert "BURIL_API" in text
+    assert "BURIL_API" in repo_text("web/vite.config.ts")
 
 
 def test_the_dockerfile_pins_the_camoufox_build_that_the_locked_package_pairs_with():
@@ -202,7 +202,7 @@ def test_the_readme_gives_compose_a_pinned_upgrade_and_a_rollback():
     assert "docker-compose.image.yml" in readme
     assert "install.sh" in readme
     upgrade = readme.split("## Upgrade", 1)[1].split("\n## ", 1)[0]
-    assert "ghcr.io/amedina068/pyscrap:0.1.0" in upgrade
+    assert "ghcr.io/amedina068/buril:0.2.0" in upgrade
     assert "To roll back" in upgrade
     # The publish workflow pushes the version tag that the rollback uses.
     publish = repo_text(".github/workflows/docker-publish.yml")

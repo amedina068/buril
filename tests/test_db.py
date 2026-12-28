@@ -5,12 +5,12 @@ import time
 
 import pytest
 
-from pyscrap import db
+from buril import db
 
 
 @pytest.fixture
 def database(tmp_path):
-    database = db.Database(tmp_path / "pyscrap.db")
+    database = db.Database(tmp_path / "buril.db")
     yield database
     database.close()
 
@@ -79,7 +79,7 @@ async def test_held_write_lock_does_not_stall_a_read(database):
 
 
 async def test_close_stops_the_writer_and_closes_every_read_connection(tmp_path):
-    database = db.Database(tmp_path / "pyscrap.db")
+    database = db.Database(tmp_path / "buril.db")
 
     def slow_read(conn):  # Each read holds its thread, so the reads use different threads.
         time.sleep(0.05)

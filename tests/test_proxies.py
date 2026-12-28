@@ -8,11 +8,11 @@ from conftest import TEST_KEY
 from fastapi.testclient import TestClient
 from fixtures.forward_proxy import ForwardProxy
 
-from pyscrap import cloudflare, db, fetch, keys, proxies, requestlog
-from pyscrap.app import create_app
-from pyscrap.config import Settings, settings
-from pyscrap.params import parse_scrape_params
-from pyscrap.scrape import run_scrape
+from buril import cloudflare, db, fetch, keys, proxies, requestlog
+from buril.app import create_app
+from buril.config import Settings, settings
+from buril.params import parse_scrape_params
+from buril.scrape import run_scrape
 
 PASSWORD = "proxy-pw-S3CRET"
 USAGE = "SELECT COUNT(*) FROM key_usage"
@@ -27,7 +27,7 @@ async def test_the_password_is_not_in_the_database_and_display_masks_it(database
         "http://proxyuser:***@127.0.0.1:3128",
         None,
     )
-    for path in settings().data_dir.glob("pyscrap.db*"):
+    for path in settings().data_dir.glob("buril.db*"):
         assert PASSWORD.encode() not in path.read_bytes()
 
 

@@ -14,7 +14,7 @@ from fastapi import HTTPException, Path, Request, Response
 
 from .. import clock, config, owner
 
-COOKIE = "pyscrap_session"
+COOKIE = "buril_session"
 SESSION_LIFE = timedelta(days=7)
 
 
@@ -27,7 +27,7 @@ LOG_IN_FIRST = problem("Log in first.")
 BAD_ORIGIN = problem(
     "The Origin did not match the Host (a reverse proxy must pass the original Host header)."
 )
-BAD_HOST = problem("pyscrap does not accept this host name. Add the name to PYSCRAP_ALLOWED_HOSTS.")
+BAD_HOST = problem("buril does not accept this host name. Add the name to BURIL_ALLOWED_HOSTS.")
 WRONG_PASSWORD = "Wrong password."  # noqa: S105 (an error text, not a password)
 LAST_TRY = "Wrong password. One more wrong try blocks the login for 15 minutes."
 WRITES = ("POST", "PUT", "PATCH", "DELETE")
@@ -68,7 +68,7 @@ def host_allowed(host: str, allowed_hosts: str) -> bool:
 def _schemes(request: Request) -> tuple[str, ...]:
     """Uvicorn applies X-Forwarded-Proto only from FORWARDED_ALLOW_IPS.
 
-    A different value shows a proxy that pyscrap does not trust. Then the scheme is not known.
+    A different value shows a proxy that buril does not trust. Then the scheme is not known.
     """
     forwarded = request.headers.get("x-forwarded-proto")
     if forwarded is not None and forwarded != request.url.scheme:

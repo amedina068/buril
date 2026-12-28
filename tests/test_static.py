@@ -3,10 +3,10 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
-from pyscrap import static_files
-from pyscrap.app import create_app
+from buril import static_files
+from buril.app import create_app
 
-INDEX = "<!doctype html><title>pyscrap</title>"
+INDEX = "<!doctype html><title>buril</title>"
 CSP = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 
 
@@ -90,7 +90,7 @@ def test_the_routes_still_win(client):
 
 def test_no_build_skips_the_mount_with_one_hint(tmp_path, monkeypatch, caplog):
     monkeypatch.setattr(static_files, "STATIC_DIR", tmp_path / "missing")
-    caplog.set_level(logging.INFO, logger="pyscrap")
+    caplog.set_level(logging.INFO, logger="buril")
     with TestClient(create_app()) as client:
         assert client.get("/health").status_code == 200
         assert client.get("/keys").status_code == 404

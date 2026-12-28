@@ -12,9 +12,9 @@ from fixtures.forward_proxy import ForwardProxy
 from fixtures.target import CHALLENGE
 from test_audit_cloudflare import FakePage, use_page
 
-from pyscrap import cloudflare, db, fetch, guard, keys, owner, proxies, requestlog
-from pyscrap.admin import auth
-from pyscrap.config import settings
+from buril import cloudflare, db, fetch, guard, keys, owner, proxies, requestlog
+from buril.admin import auth
+from buril.config import settings
 
 ORIGIN = {"origin": "http://testserver"}
 
@@ -26,7 +26,7 @@ ORIGIN = {"origin": "http://testserver"}
     ["100.64.0.1", "100.127.255.254", "64:ff9b:1::a00:1", "64:ff9b:1::5db8:d822"],
 )
 async def test_shared_and_local_nat64_addresses_are_refused(monkeypatch, address):
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", "false")
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", "false")
     settings.cache_clear()
 
     async def resolve(host: str) -> list[str]:
@@ -44,7 +44,7 @@ async def test_shared_and_local_nat64_addresses_are_refused(monkeypatch, address
 
 @pytest.mark.parametrize("host", ["100.64.0.1", "[64:ff9b:1::a00:1]"])
 async def test_a_shared_or_local_nat64_ip_in_the_url_is_refused(monkeypatch, host):
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", "false")
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", "false")
     settings.cache_clear()
     with pytest.raises(guard.ForbiddenTarget, match="is not a public address"):
         await guard.assert_public(f"http://{host}/")
@@ -116,7 +116,7 @@ def session_status(client: TestClient, cookie: str) -> int:
 
 def test_a_password_change_ends_the_sessions_of_the_old_password(app_client, capsys):
     old = setup(app_client, "first password")
-    # pyscrap has no password form. The owner changes the password with owner:reset and setup.
+    # buril has no password form. The owner changes the password with owner:reset and setup.
     assert run(capsys, "owner:reset")[0] == 0
     new = setup(app_client, "second password")
     assert (session_status(app_client, old), session_status(app_client, new)) == (401, 204)

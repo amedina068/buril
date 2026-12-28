@@ -9,10 +9,10 @@ from curl_cffi.requests import AsyncSession
 from fixtures.forward_proxy import ForwardProxy
 from fixtures.ws_sw.server import LISTENER_HOST, PAGE_HOST, PageServer
 
-from pyscrap import cloudflare, fetch, guard, proxies
-from pyscrap.config import settings
-from pyscrap.params import parse_scrape_params
-from pyscrap.scrape import run_scrape
+from buril import cloudflare, fetch, guard, proxies
+from buril.config import settings
+from buril.params import parse_scrape_params
+from buril.scrape import run_scrape
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ async def test_spike_a_browser_context_sends_its_requests_through_the_proxy(
     proxy, target, monkeypatch, name, allow_private
 ):
     # With allow_private=false, the browser starts with the egress proxy. The context proxy wins.
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", allow_private)
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", allow_private)
     settings.cache_clear()
     server = {"server": f"http://127.0.0.1:{proxy.port}"}
     options = {**server, "username": proxy.username, "password": proxy.password}
@@ -60,7 +60,7 @@ async def test_spike_a_browser_context_sends_its_requests_through_the_proxy(
 @pytest.fixture
 def guarded(monkeypatch):
     """Turn the guard on. Only site.example.com and the page hosts resolve, to a public address."""
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", "false")
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", "false")
     settings.cache_clear()
 
     async def resolve(host: str) -> list[str]:

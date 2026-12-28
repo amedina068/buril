@@ -3,9 +3,9 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
-from pyscrap.app import create_app
-from pyscrap.config import Settings
-from pyscrap.params import _flag, parse_scrape_params
+from buril.app import create_app
+from buril.config import Settings
+from buril.params import _flag, parse_scrape_params
 
 
 @pytest.mark.parametrize("render_js", ["false", pytest.param("true", marks=pytest.mark.browser)])
@@ -37,7 +37,7 @@ def test_no_log_record_holds_the_key(target, caplog):
             )
     # The httpx and httpx2 loggers belong to the test client, not to the server.
     records = [r for r in caplog.records if r.name not in {"httpx", "httpx2"}]
-    assert any(r.name == "pyscrap" for r in records)
+    assert any(r.name == "buril" for r in records)
     assert not [r for r in records if secret in r.getMessage()]
 
 
@@ -45,7 +45,7 @@ def test_no_log_record_holds_the_key(target, caplog):
     ("method", "path", "status"),
     [("POST", "/api/v1/", 405), ("GET", "/api/v2/", 404), ("GET", "/api/nope", 404)],
 )
-def test_an_unknown_api_route_or_method_gives_the_pyscrap_error(method, path, status):
+def test_an_unknown_api_route_or_method_gives_the_buril_error(method, path, status):
     with TestClient(create_app()) as client:
         response = client.request(method, path)
     assert response.status_code == status

@@ -10,8 +10,8 @@ import httpx
 import pytest
 from conftest import TEST_KEY
 
-from pyscrap import clock, cloudflare, fetch
-from pyscrap.config import settings
+from buril import clock, cloudflare, fetch
+from buril.config import settings
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -30,7 +30,7 @@ def test_state_is_reset():
 
 def test_settings_ignore_dotenv(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".env").write_text("PYSCRAP_PORT=1234\n")
+    (tmp_path / ".env").write_text("BURIL_PORT=1234\n")
     settings.cache_clear()
     assert settings().port == 8080
 
@@ -82,9 +82,9 @@ def test_live_server_scrapes_target(live_server, target):
 
 @pytest.mark.parametrize("required", [False, True])
 def test_a_missing_browser_skips_unless_the_browsers_are_required(tmp_path, required):
-    env = {**os.environ, "PYSCRAP_CHROMIUM_PATH": str(tmp_path / "no-chromium")}
+    env = {**os.environ, "BURIL_CHROMIUM_PATH": str(tmp_path / "no-chromium")}
     if required:
-        env["PYSCRAP_REQUIRE_BROWSERS"] = "1"
+        env["BURIL_REQUIRE_BROWSERS"] = "1"
     run = subprocess.run(
         [
             sys.executable,

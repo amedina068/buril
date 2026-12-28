@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from pyscrap import clock, db, keys
+from buril import clock, db, keys
 
 
 @pytest.fixture

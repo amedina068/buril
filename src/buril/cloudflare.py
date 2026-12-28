@@ -6,10 +6,10 @@ does, in about 8 seconds.
 
 The flow:
 
-1. pyscrap fetches the page in the normal way.
+1. buril fetches the page in the normal way.
 2. If the answer is a challenge page, Camoufox opens the URL and waits until
    the challenge is gone.
-3. pyscrap keeps the `cf_clearance` cookie and the user agent of Camoufox.
+3. buril keeps the `cf_clearance` cookie and the user agent of Camoufox.
    Plain HTTP requests to the same domain send them, so the browser opens
    only one time for each cookie.
 4. A host that showed a challenge goes direct to Camoufox for `render_js`
@@ -54,7 +54,7 @@ from .fetch import (
 )
 from .guard import HOST_CACHE_MAX
 
-log = logging.getLogger("pyscrap.cloudflare")
+log = logging.getLogger("buril.cloudflare")
 
 # Camoufox warns that its canvas noise looks like a privacy-hardened Firefox.
 warnings.filterwarnings("ignore", message=".*Canvas and WebGL.*")

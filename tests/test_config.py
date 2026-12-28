@@ -2,13 +2,13 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-from pyscrap import clock
-from pyscrap.config import Settings
+from buril import clock
+from buril.config import Settings
 
 
 def test_defaults(monkeypatch):
     for name in list(os.environ):
-        if name.startswith("PYSCRAP_"):
+        if name.startswith("BURIL_"):
             monkeypatch.delenv(name)
     s = Settings(_env_file=None)
     assert s.port == 8080
@@ -19,7 +19,7 @@ def test_defaults(monkeypatch):
 
 
 def test_env_overrides_port(monkeypatch):
-    monkeypatch.setenv("PYSCRAP_PORT", "8790")
+    monkeypatch.setenv("BURIL_PORT", "8790")
     assert Settings(_env_file=None).port == 8790
 
 

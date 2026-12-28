@@ -10,9 +10,9 @@ from conftest import TEST_KEY
 from fastapi.testclient import TestClient
 from fixtures.target import TargetServer
 
-from pyscrap import cloudflare, fetch, guard
-from pyscrap.app import create_app
-from pyscrap.config import settings
+from buril import cloudflare, fetch, guard
+from buril.app import create_app
+from buril.config import settings
 
 FORWARDED = {"Spb-Authorization": "Bearer secret", "Spb-X-Trace": "t1"}
 
@@ -33,7 +33,7 @@ def guard_on(monkeypatch):
     refuses a loopback script on a page that the route fulfilled, unless the egress proxy
     sends both. Return a function that gives the URL of a server under a host name.
     """
-    monkeypatch.setenv("PYSCRAP_ALLOW_PRIVATE", "false")
+    monkeypatch.setenv("BURIL_ALLOW_PRIVATE", "false")
     settings.cache_clear()
     answers = {"site.localhost": ["127.0.0.1"], "cdn.localhost": ["127.0.0.1"]}
     answers["lan.localhost"] = ["127.0.0.2"]
@@ -222,7 +222,7 @@ def test_a_form_post_to_the_target_origin_keeps_its_body(form):
 
 @pytest.mark.browser
 def test_a_page_cannot_hold_the_curl_slots_of_plain_requests(target, monkeypatch):
-    monkeypatch.setenv("PYSCRAP_HTTP_CONCURRENCY", "4")
+    monkeypatch.setenv("BURIL_HTTP_CONCURRENCY", "4")
     settings.cache_clear()
     running = []
     send = fetch._send

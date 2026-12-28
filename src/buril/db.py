@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import clock
 
-MIGRATIONS = resources.files("pyscrap") / "migrations"
+MIGRATIONS = resources.files("buril") / "migrations"
 
 
 class SchemaTooNewError(RuntimeError):
@@ -81,8 +81,8 @@ def migrate(path: Path, folder: Traversable = MIGRATIONS) -> int:
     try:
         if (version := _user_version(conn)) > latest:
             raise SchemaTooNewError(
-                f"The database has schema version {version}, but this pyscrap knows only "
-                f"version {latest}. Install a newer pyscrap or restore a backup of {path}."
+                f"The database has schema version {version}, but this buril knows only "
+                f"version {latest}. Install a newer buril or restore a backup of {path}."
             )
         for number, file in files:
             if number <= version:
@@ -100,7 +100,7 @@ class Database:
     def __init__(self, path: Path) -> None:
         self.path = path
         self._write_conn = connect(path)
-        self._writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pyscrap-db-write")
+        self._writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="buril-db-write")
         self._local = threading.local()
         self._read_conns: list[sqlite3.Connection] = []
         self._lock = threading.Lock()

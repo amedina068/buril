@@ -10,7 +10,7 @@ Do not open a public issue, a discussion or a pull request for a security proble
 2. Click **Report a vulnerability**.
 3. Fill in the form and submit it.
 
-Put the version, the install method (the image or a source install), the steps, and the effect in the report. Use `example.com` and fake keys. One person maintains pyscrap, so answers are not immediate. If the report is correct, the maintainer prepares a fix in the advisory, publishes a release, and gives you credit.
+Put the version, the install method (the image or a source install), the steps, and the effect in the report. Use `example.com` and fake keys. One person maintains buril, so answers are not immediate. If the report is correct, the maintainer prepares a fix in the advisory, publishes a release, and gives you credit.
 
 ## Scope
 
@@ -25,7 +25,7 @@ These problems are in scope:
 These problems are not in scope:
 
 - Targets that a proxy from the pool resolves. The README documents this limit.
-- The setup URL in the container log. pyscrap prints it there by design while no owner exists.
-- An instance with `PYSCRAP_ALLOW_PRIVATE=true`. This setting is for the tests only, and it turns off the guard.
+- The setup URL in the container log. buril prints it there by design while no owner exists.
+- An instance with `BURIL_ALLOW_PRIVATE=true`. This setting is for the tests only, and it turns off the guard.
 - Problems in an instance that you do not own. Test on your own instance only.
-- Abuse reports about the use of pyscrap by other people. The maintainer does not handle them. Send them to the operator of the instance or to its host.
+- Abuse reports about the use of buril by other people. The maintainer does not handle them. Send them to the operator of the instance or to its host.
