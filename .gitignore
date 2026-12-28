@@ -7,3 +7,4 @@ node_modules/
 src/pyscrap/static/
 data/
 .coverage
+web/coverage/
