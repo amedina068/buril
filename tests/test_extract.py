@@ -1,4 +1,5 @@
 import pytest
+from test_ignored_params import get
 
 from buril.extract import RuleError, extract
 
@@ -188,3 +189,33 @@ def test_listing_permalinks_as_attribute_list():
     page = '<div><a class="permalink" href="/a">A</a><a href="/x">X</a><a class="permalink" href="/b">B</a></div>'
     out = extract(page, {"links": {"selector": "a.permalink", "type": "list", "output": "@href"}})
     assert out["links"] == ["/a", "/b"]
+
+
+def test_the_text_of_a_deep_page_is_not_a_rule_error():
+    html = "<div>a" + "<div>" * 1500 + "b" + "</div>" * 1500 + "c</div>"
+    assert extract(html, {"text": "div"}) == {"text": "abc"}
+
+
+def test_the_text_keeps_the_order_and_the_text_after_a_skipped_element():
+    html = "<p>1<b>2<i>3</i>4</b>5<!-- no -->6<script>no</script>7<br>8</p>"
+    assert extract(html, {"text": "p"}) == {"text": "12345678"}
+
+
+def test_an_attribute_of_an_xpath_text_node_is_null():
+    rule = {"selector": "//h1/text()", "selector_type": "xpath", "output": "@class"}
+    assert extract(PAGE, {"a": rule, "b": {**rule, "type": "list"}}) == {"a": None, "b": [None]}
+
+
+def test_a_204_answer_with_extract_rules_has_no_body(target):
+    # A 204 with a body breaks the connection of the client.
+    url = f"{target.url}/status/204"
+    response = get({"url": url, "render_js": "false", "extract_rules": '{"a": "h1"}'})
+    assert (response.status_code, response.content) == (204, b"")
+
+
+def test_a_lone_surrogate_in_extract_rules_gives_400_before_the_fetch(target):
+    rules = '{"\\ud800": "h1"}'
+    response = get({"url": f"{target.url}/html", "render_js": "false", "extract_rules": rules})
+    assert response.status_code == 400
+    assert response.json()["message"].startswith("extract_rules is not valid JSON")
+    assert target.requests == []
