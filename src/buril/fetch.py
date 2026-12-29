@@ -12,7 +12,7 @@ import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import Any, Literal, Protocol, cast
 from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
 
 from curl_cffi import CurlECode, CurlError, CurlOpt
@@ -23,6 +23,7 @@ from playwright.async_api import (
     Browser,
     Page,
     Playwright,
+    Request,
     Response,
     Route,
     WebSocketRoute,
@@ -716,7 +717,7 @@ async def fetch_browser(
             await context.route_web_socket("**/*", guard_web_socket)
             try:
                 page = await within(deadline, TIMEOUT, context.new_page)
-                response = await page.goto(url, wait_until="load", timeout=ms_left(deadline))
+                response = await open_page(page, url, deadline, TIMEOUT, "load")
                 await page_steps(page, deadline, wait_for, wait_ms)
                 html = await _settled_content(page, deadline)
                 content = encode_page(html)
@@ -766,6 +767,61 @@ async def _first_status(response: Response | None) -> int:
         request = request.redirected_from
     first = await request.response()
     return first.status if first else response.status
+
+
+# Some targets stop in the middle of the HTML and keep the connection open. Then the browser
+# never ends the navigation. After this many seconds with no new markup, buril reads the page.
+STALL_S = 10.0
+_DOCUMENT_STATE = "[document.readyState, document.documentElement?.outerHTML.length]"
+
+
+async def open_page(
+    page: Page, url: str, deadline: float, kind: str, state: Literal["domcontentloaded", "load"]
+) -> Response | None:
+    """Open `url` and wait for the load `state` until `deadline`.
+
+    While the document loads, stop the wait when its markup does not grow for STALL_S
+    and the page has no other open request. A slow script keeps the wait.
+    """
+    requests: set[Request] = set()
+
+    def opened(request: Request) -> None:
+        requests.add(request)
+
+    def closed(request: Request) -> None:
+        requests.discard(request)
+
+    page.on("request", opened)
+    page.on("requestfinished", closed)
+    page.on("requestfailed", closed)
+    loaded: asyncio.Future[None] | None = None
+    try:
+        response = await page.goto(url, wait_until="commit", timeout=ms_left(deadline, kind))
+        document = response.request if response else None
+        timeout = ms_left(deadline, kind)
+        loaded = asyncio.ensure_future(page.wait_for_load_state(state, timeout=timeout))
+        loaded.add_done_callback(_read_error)
+        last, since = None, time.monotonic()
+        while not (await asyncio.wait([loaded], timeout=min(1, STALL_S)))[0]:
+            # A navigation can replace the document. At the deadline, `loaded` ends the wait.
+            try:
+                left = ms_left(deadline) / 1000
+                now = await asyncio.wait_for(page.evaluate(_DOCUMENT_STATE), left)
+            except (PlaywrightError, FetchError, TimeoutError):
+                now = None
+            busy = any(request is not document for request in requests)
+            if busy or now is None or now != last or now[0] != "loading":
+                last, since = now, time.monotonic()
+            elif time.monotonic() - since >= STALL_S:
+                return response
+        loaded.result()
+        return response
+    finally:
+        if loaded:
+            loaded.cancel()
+        page.remove_listener("request", opened)
+        page.remove_listener("requestfinished", closed)
+        page.remove_listener("requestfailed", closed)
 
 
 # The Playwright texts for a selector that its parser refuses.

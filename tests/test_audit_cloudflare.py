@@ -46,6 +46,15 @@ class FakePage:
     async def goto(self, url: str, **options) -> None:
         return None
 
+    def on(self, event: str, handler) -> None:
+        pass
+
+    def remove_listener(self, event: str, handler) -> None:
+        pass
+
+    async def wait_for_load_state(self, state: str, **options) -> None:
+        pass
+
     async def evaluate(self, expression: str) -> str:
         if self.error:
             raise self.error
