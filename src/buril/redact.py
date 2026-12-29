@@ -4,7 +4,9 @@ import re
 from typing import overload
 from urllib.parse import unquote_plus
 
-_SECRET_NAME = re.compile(r"key|token|secret|sig|password|auth", re.IGNORECASE)
+_SECRET_NAME = re.compile(
+    r"key|token|secret|sig|passw|passphrase|pwd|jwt|credential|auth", re.IGNORECASE
+)
 # A value stops at the next separator, so the param of a nested URL also matches.
 # In an error text, a value also stops at a double quote and at a comma before a space.
 # %25 is an encoded %, so %253F and %25253F are also separators (up to 3 encodings).

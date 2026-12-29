@@ -200,6 +200,7 @@ def test_owner_reset_ends_the_sessions_and_prints_a_setup_url(app_client, capsys
         ("0.0.0.0", '["tiny-k3y", "' + "k" * 24 + '"]', True),
         ("127.0.0.1", '["tiny-k3y"]', False),
         ("0.0.0.0", '["' + "k" * 24 + '"]', False),
+        ("::", '["tiny-k3y"]', True),
     ],
 )
 def test_serve_warns_about_a_short_env_key_on_a_public_bind(

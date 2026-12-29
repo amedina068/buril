@@ -129,7 +129,8 @@ def put(row: dict[str, Any]) -> None:
     """Queue one row and never wait. With no writer, for example in a unit test, do nothing."""
     if _writer is None:
         return
-    host = urlsplit(row["url"]).hostname or ""
+    # "example.com." is the same host. The log filter also removes the dot.
+    host = (urlsplit(row["url"]).hostname or "").rstrip(".")
     row = {**row, "url": redact(row["url"]), "error": redact(row["error"]), "host": host}
     try:
         _writer.queue.put_nowait({**row, "created_at": clock.iso(clock.now())})

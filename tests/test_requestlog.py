@@ -55,6 +55,12 @@ async def test_a_bad_row_loses_only_itself(writer, caplog):
     assert "the request log lost one row" in caplog.text
 
 
+async def test_the_host_has_no_trailing_dot_so_the_log_filter_finds_it(writer):
+    requestlog.put(row(url="https://Example.com./a"))
+    await requestlog.drain()
+    assert await logged(writer, "host, url") == [("example.com", "https://Example.com./a")]
+
+
 async def test_rows_coalesce_for_up_to_1_s(writer, monkeypatch):
     sizes, insert = [], requestlog._insert
     monkeypatch.setattr(

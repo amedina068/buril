@@ -50,6 +50,10 @@ class _OldNames(PydanticBaseSettingsSource):
         return {name: value for name, value in old.items() if name not in new}
 
 
+# A bind to one of these addresses listens on each interface.
+ANY_HOST = ("0.0.0.0", "::")  # noqa: S104 (a compare, not a bind)
+
+
 class Settings(BaseSettings):
     """Service settings. Each value comes from an env variable or from .env. The env wins."""
 
