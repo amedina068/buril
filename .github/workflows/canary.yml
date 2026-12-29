@@ -28,8 +28,10 @@ jobs:
             --security-opt no-new-privileges -e "BURIL_API_KEYS=[\"$key\"]" buril:canary
           CANARY_API_KEY=$key python3 scripts/canary.py --base http://127.0.0.1:8080 --out canary.json
       # The setup line holds a token, so the log shows the other lines only.
+      # With no canary.json, the server did not start, and its log shows why.
       - if: always()
         run: |
-          [[ -f canary.json ]] || exit 0
-          { echo '```json'; cat canary.json; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          if [[ -f canary.json ]]; then
+            { echo '```json'; cat canary.json; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          fi
           docker logs --tail 50 canary 2>&1 | grep -v '→ Open'

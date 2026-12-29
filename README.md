@@ -25,7 +25,7 @@ buril is not affiliated with ScrapingBee. buril is compatible with the ScrapingB
 
 ### With Docker Compose or the install script
 
-- `install.sh` runs the image with the same options and prints the setup URL. Run `./install.sh --dry-run` to see the commands.
+- `install.sh` runs the image with the options of the quick start. It also drops all capabilities, sets `no-new-privileges`, and gives buril 30 s to stop. Then it prints the setup URL. Run `./install.sh --dry-run` to see the commands.
 - `docker compose -f docker-compose.image.yml up -d` runs the published image. Set `BURIL_VERSION=0.2.1` to pin a release.
 - `docker compose up -d` builds the image from this checkout and runs it.
 
@@ -173,8 +173,8 @@ Do not set `FORWARDED_ALLOW_IPS=*`. With `*`, any client can send a false `X-For
 | Variable | Default | Effect |
 |---|---|---|
 | `BURIL_API_KEYS` | `[]` | Env keys as a JSON list |
-| `BURIL_HOST`, `BURIL_PORT` | `0.0.0.0`, `8080` in the image | The bind address |
-| `BURIL_DATA_DIR` | `/data` in the image | The database and the secrets |
+| `BURIL_HOST`, `BURIL_PORT` | `0.0.0.0`, `8080` in the image. `127.0.0.1`, `8080` from source | The bind address |
+| `BURIL_DATA_DIR` | `/data` in the image. `./data` from source | The database and the secrets |
 | `BURIL_TIMEOUT` | `140` | The default target timeout in seconds |
 | `BURIL_BROWSER_CONCURRENCY` | `3` | Chromium pages at one time |
 | `BURIL_STEALTH_CONCURRENCY` | `2` | Camoufox pages at one time |
