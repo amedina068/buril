@@ -166,6 +166,9 @@ async def test_setup_and_login_have_no_csp_violation_or_console_error(built, liv
             assert await login.evaluate(fonts) == 3
             # The dense Log table: the status dots, and an error that opens on a click.
             await login.get_by_role("link", name="Log").click()
+            # The writer saves the row of the Playground run after about 1 s. The filter hides it.
+            await login.get_by_label("Host", exact=True).fill("example.com")
+            await login.get_by_role("button", name="Apply filters").click()
             await login.get_by_text("3 rows shown.").wait_for()
             await login.get_by_text("Timed out.").click()
             await login.locator("label", has_text="Dark").click()
