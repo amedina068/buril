@@ -39,7 +39,10 @@ BINARY = bytes(range(256))
 
 
 class TargetServer:
-    """Serves /html, /slow, /hold, /stall, /status/<n>, /binary, /redirect, /embed, /challenge."""
+    """Serves /html, /slow, /hold, /stall, /status/<n>, /binary, /redirect, /embed, /challenge.
+
+    /type sends the page with the Content-Type in `ct`, as UTF-8 bytes.
+    """
 
     def __init__(self) -> None:
         self.hold = threading.Event()
@@ -93,6 +96,8 @@ class TargetServer:
                     self._send(200, BINARY, "application/octet-stream")
                 elif parts.path == "/redirect":
                     self._send(302, b"", "text/plain", {"Location": query.get("to", ["/html"])[0]})
+                elif parts.path == "/type":
+                    self._send(200, HTML, query["ct"][0].encode().decode("latin-1"))
                 elif parts.path == "/embed":
                     # A page that loads a script from the URL in `src`.
                     src = html.escape(query.get("src", [""])[0])

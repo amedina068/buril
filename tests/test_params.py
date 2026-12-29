@@ -139,3 +139,8 @@ def test_the_playground_refuses_a_url_that_is_not_valid(app_client):
     response = app_client.post("/admin/api/playground", json={"url": "http://[zz]/"})
     assert response.status_code == 400
     assert response.json()["message"] == "The URL is not valid"
+
+
+def test_country_code_ignores_the_spaces_around_it():
+    # The stored country of a proxy has no spaces, so " MX " matched no proxy.
+    assert parse_scrape_params({"url": URL, "country_code": " MX "}).country_code == "mx"

@@ -6,6 +6,7 @@ import pytest
 from conftest import TEST_KEY
 from fastapi.testclient import TestClient
 from playwright.async_api import Error as PlaywrightError
+from test_ignored_params import get
 
 from buril import fetch, static_files
 from buril.app import create_app
@@ -149,3 +150,25 @@ def test_a_bad_wait_for_selector_gives_400_and_costs_nothing(target):
     assert response.status_code == 400
     assert response.headers["Spb-cost"] == "0"
     assert response.json() == {"message": "wait_for 'p:::bad' is not a valid selector"}
+
+
+def test_a_redirect_to_a_url_with_a_space_is_followed(target):
+    to = quote("/redirect?to=/html?q=a b", safe="")
+    response = get({"url": f"{target.url}/redirect?to={to}", "render_js": "false"})
+    assert response.status_code == 200
+    assert response.headers["Spb-resolved-url"] == f"{target.url}/html?q=a%20b"
+
+
+async def test_a_redirect_to_a_bad_url_is_a_target_error(target, caplog):
+    body, _ = await scrape_error(f"{target.url}/redirect?to={quote('http://[bad/', safe='')}")
+    assert (
+        body == "The target could not be read: the target sent a redirect that is not a valid URL"
+    )
+    assert "unexpected error" not in caplog.text
+
+
+def test_a_content_type_that_is_not_latin_1_does_not_fail_the_scrape(target):
+    ct = quote("text/html; title=\u20ac", safe="")
+    response = get({"url": f"{target.url}/type?ct={ct}", "render_js": "false"})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html; title=")
