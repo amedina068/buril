@@ -4,6 +4,16 @@ All notable changes to this project are in this file. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-28
+
+This release has fixes for clients that move from ScrapingBee. It has no migration and no new setting. To upgrade, pull the new image and start it again.
+
+### Fixed
+
+- A `url` with a raw space gave 400. buril now sends each space as `%20`, the same as ScrapingBee. A space in the host still gives 400.
+- An object rule in `extract_rules` with `selector` set to `"a@href"` and no `output` gave 400. buril now reads the part after `@` as the attribute, the same as the short string form. An XPath selector does not change.
+- A `render_js` page whose server sends part of the HTML and keeps the connection open gave 500 after the deadline. buril now reads the page when its markup has not grown for 10 seconds and no other request is open. Chromium and Camoufox both use this rule.
+
 ## [0.2.0] - 2026-12-28
 
 ### Upgrade from pyscrap
@@ -134,7 +144,8 @@ Version 0.2.0 changes the product name from pyscrap to buril. Before you upgrade
 - pyscrap refuses a setting out of range when it starts, and prints the variable with a fix (exit 2). Examples are a concurrency below 1, a port above 65535 and a timeout of 0.
 - `wait` and `timeout` take ASCII digits only. pyscrap ignores a value with other characters or with more than 9 digits.
 
-[Unreleased]: https://github.com/amedina068/buril/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/amedina068/buril/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/amedina068/buril/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/amedina068/buril/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/amedina068/pyscrap/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/amedina068/pyscrap/releases/tag/v0.1.0

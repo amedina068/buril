@@ -1,6 +1,6 @@
 [project]
 name = "buril"
-version = "0.2.0"
+version = "0.2.1"
 description = "Self-hosted scraper API that accepts the ScrapingBee HTML API contract"
 readme = "README.md"
 license = "AGPL-3.0-only"
