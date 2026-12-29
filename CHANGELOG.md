@@ -4,6 +4,26 @@ All notable changes to this project are in this file. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- `return_page_text` dropped the text after 255 levels of elements, with no error. The limit is now 2048 levels, the same as `extract_rules`.
+- `return_page_text` gave 500 for a page with a control character. buril now removes the character.
+- `extract_rules` gave 400 with "nested too deeply" for a page with many levels of elements. The rules were correct.
+- `extract_rules` with an XPath that selects text and an `@attr` output gave 500. The value is now `null`.
+- A 204 answer with `extract_rules` sent a body, which broke the connection of the client. The answer now has no body.
+- A lone surrogate in `extract_rules` gave 500 after the fetch. It now gives 400 before the fetch.
+- With `render_js=false`, a redirect to a URL with a raw space gave 400. buril now sends the space as `%20`.
+- A redirect to a URL that is not valid now gives a target error, not an internal error of buril.
+- A `Content-Type` with characters outside latin-1 gave 500. buril now removes these characters.
+- `country_code` now ignores the spaces around the value.
+- The setup URL is now valid when `BURIL_HOST` is an IPv6 address.
+- The warning about short env keys now also shows for a bind to `::`.
+- The log filter now finds a request whose host has a trailing dot.
+
+### Security
+
+- The request log now also hides the values of params with `pwd`, `passwd`, `passphrase`, `jwt` or `credential` in the name.
+
 ## [0.2.1] - 2026-12-28
 
 This release has fixes for clients that move from ScrapingBee. It has no migration and no new setting. To upgrade, pull the new image and start it again.
