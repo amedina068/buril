@@ -126,7 +126,7 @@ def parse_scrape_params(params: Mapping[str, str]) -> ScrapeParams:
         wait_ms=min(wait, 35000) if wait is not None else 0,
         # A timeout below 1000 ms is ignored, so the default timeout applies.
         timeout=timeout / 1000 if timeout is not None and timeout >= 1000 else None,
-        country_code=params.get("country_code", "").lower(),
+        country_code=params.get("country_code", "").strip().lower(),
         premium_proxy=_flag(params.get("premium_proxy"), default=False),
         ignored=_ignored(params),
         cookies=_cookie_header(params.get("cookies", "")),

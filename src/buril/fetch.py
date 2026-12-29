@@ -253,7 +253,6 @@ class Result:
     content: bytes
     content_type: str
     text: str | None = None
-    headers: dict[str, str] = field(default_factory=dict)
     initial_status: int = 0  # The status of the first answer of a redirect chain.
     transport: str | None = None  # The browser that served the page. None: the picked transport.
 
@@ -342,21 +341,29 @@ async def fetch_http(
             first_status = first_status or response.status_code
             location = response.headers.get("location")
             if response.status_code in (301, 302, 303, 307, 308) and location:
-                current = urljoin(current, location)
+                current = _next_hop(current, location)
                 continue
 
-            content_type = response.headers.get("content-type", "")
+            # The answer of buril sends this header, and a header must be latin-1.
+            content_type = response.headers.get("content-type") or ""
+            content_type = content_type.encode("latin-1", "ignore").decode("latin-1")
             return Result(
                 status=response.status_code,
                 url=browser_form(current),
                 content=response.content,
                 content_type=content_type,
                 text=response.text if is_text(content_type) else None,
-                # curl_cffi reads each header from a "Name: Value" line, so no value is None.
-                headers=cast(dict[str, str], dict(response.headers)),
                 initial_status=first_status,
             )
         raise FetchError(f"more than {MAX_REDIRECTS} redirects")
+
+
+def _next_hop(url: str, location: str) -> str:
+    """The URL of a redirect. A raw space becomes %20, as in a browser."""
+    try:
+        return urljoin(url, location.replace(" ", "%20"))
+    except ValueError:
+        raise FetchError("the target sent a redirect that is not a valid URL") from None
 
 
 async def _send(
