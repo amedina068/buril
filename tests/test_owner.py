@@ -42,6 +42,15 @@ def test_serve_prints_the_setup_url_last_while_no_owner_exists(monkeypatch, caps
     assert "→ Open" not in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    ("host", "shown"),
+    [("::", "localhost"), ("::1", "[::1]"), ("0.0.0.0", "localhost"), ("192.0.2.1", "192.0.2.1")],
+)
+def test_the_setup_url_is_a_valid_url_for_each_bind_address(host, shown):
+    config = settings().model_copy(update={"host": host})
+    assert owner.setup_url(config, "T") == f"http://{shown}:8080/setup?token=T"
+
+
 def test_a_failed_token_write_at_startup_exits_1(monkeypatch, capsys):
     def denied(data_dir):
         raise PermissionError(13, "Permission denied")

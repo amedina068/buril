@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException, Path, Request, Response
 
 from .. import clock, config, owner
+from ..keys import MAX_INT
 
 COOKIE = "buril_session"
 SESSION_LIFE = timedelta(days=7)
@@ -39,7 +40,6 @@ WRITES = ("POST", "PUT", "PATCH", "DELETE")
 MAX_FAILURES = 5
 FAILURE_WINDOW = timedelta(minutes=15)
 MAX_CLIENTS = 10_000
-from ..keys import MAX_INT  # noqa: E402 (the domain owns the SQLite INTEGER limit)
 
 Id = Annotated[int, Path(ge=1, le=MAX_INT)]
 

@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import clock, keys
-from .config import Settings
+from .config import ANY_HOST, Settings
 
 TOKEN_LIFE = timedelta(hours=1)
 CREDENTIALS = "SELECT (SELECT password_hash FROM owner), (SELECT value FROM settings WHERE name = 'session_epoch')"  # One statement, so one snapshot.
@@ -92,7 +92,8 @@ def remove_token(data_dir: Path) -> None:
 
 
 def setup_url(config: Settings, token: str) -> str:
-    host = "localhost" if config.host == "0.0.0.0" else config.host  # noqa: S104 - no bind here
+    host = "localhost" if config.host in ANY_HOST else config.host
+    host = f"[{host}]" if ":" in host else host  # An IPv6 address needs brackets in a URL.
     return f"http://{host}:{config.port}/setup?token={token}"
 
 

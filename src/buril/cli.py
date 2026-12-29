@@ -27,7 +27,7 @@ from pydantic import ValidationError
 from pydantic_settings import SettingsError
 
 from . import clock, db, keyfile, keys, owner
-from .config import OLD_PREFIX, PREFIX, Settings, settings, variable
+from .config import ANY_HOST, OLD_PREFIX, PREFIX, Settings, settings, variable
 
 
 class BadInput(Exception):
@@ -176,7 +176,7 @@ def boot_problem(config: Settings) -> dict[str, str] | None:
     return None
 
 
-# An env key on a 0.0.0.0 bind needs this length, or serve prints a warning.
+# An env key on a bind to all interfaces needs this length, or serve prints a warning.
 MIN_PUBLIC_KEY_LEN = 24
 
 
@@ -189,9 +189,9 @@ def serve(args: argparse.Namespace) -> int:
         return emit("serve", {}, [problem], as_json=args.json)
     # A warning, not a refusal, because an existing caller can use a short key.
     weak = [f"env:{n}" for n, key in enumerate(config.api_keys, 1) if len(key) < MIN_PUBLIC_KEY_LEN]
-    if config.host == "0.0.0.0" and weak:  # noqa: S104 (a compare, not a bind)
+    if config.host in ANY_HOST and weak:
         print(
-            "! buril listens on 0.0.0.0, and these env keys have fewer than"
+            f"! buril listens on {config.host}, and these env keys have fewer than"
             f" {MIN_PUBLIC_KEY_LEN} chars: {', '.join(weak)}. Use longer keys.",
             file=sys.stderr,
         )

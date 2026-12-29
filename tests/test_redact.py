@@ -35,6 +35,11 @@ def test_secret_values_and_userinfo_become_stars(text, expected):
         ("https://example.com/?next=%25253Fapi_k%252565y%25253DS9", "S9"),
         ("https://example.com/?q=1%23token=S8", "S8"),
         ("https://example.com/?sig=S1,S10&q=1", "S10"),
+        ("https://example.com/?user=a&pwd=S11", "S11"),
+        ("https://example.com/?passwd=S13", "S13"),
+        ("https://example.com/?passphrase=S14", "S14"),
+        ("https://example.com/?jwt=S15", "S15"),
+        ("https://example.com/?X-Amz-Credential=S16", "S16"),
     ],
 )
 def test_hard_cases_keep_no_secret(text, secret):
