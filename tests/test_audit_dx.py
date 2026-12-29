@@ -202,7 +202,8 @@ def test_the_readme_gives_compose_a_pinned_upgrade_and_a_rollback():
     assert "docker-compose.image.yml" in readme
     assert "install.sh" in readme
     upgrade = readme.split("## Upgrade", 1)[1].split("\n## ", 1)[0]
-    assert "ghcr.io/amedina068/buril:0.2.0" in upgrade
+    # The pin example names a release tag. Any release version passes, so a version bump does not break this test.
+    assert re.search(r"ghcr\.io/amedina068/buril:\d+\.\d+\.\d+", upgrade)
     assert "To roll back" in upgrade
     # The publish workflow pushes the version tag that the rollback uses.
     publish = repo_text(".github/workflows/docker-publish.yml")
