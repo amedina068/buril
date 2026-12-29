@@ -95,6 +95,9 @@ def parse_scrape_params(params: Mapping[str, str]) -> ScrapeParams:
     url = params.get("url")
     if not url:
         raise ParamError("The url parameter is required")
+    # ScrapingBee accepts a space in url. A space in the host stays an error, because "%" is
+    # not valid in a host. Every later check reads the encoded URL.
+    url = url.replace(" ", "%20")
     if problem := url_problem(url):
         raise ParamError(problem)
 

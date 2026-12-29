@@ -30,6 +30,29 @@ def test_at_sign_inside_brackets_is_part_of_selector():
     assert extract(PAGE, {"m": 'a[href*="@"]'}) == {"m": "mail"}
 
 
+def test_an_object_rule_with_no_output_reads_the_attribute_shortcut():
+    out = extract(
+        PAGE,
+        {
+            "links": {"selector": ".card a@href", "type": "list"},
+            "first": {"selector": ".card a@href", "selector_type": "css"},
+            "mail": {"selector": 'a[href*="@"]', "type": "list"},
+            "xpath": {"selector": "//a[@class='mail']/@href", "selector_type": "xpath"},
+        },
+    )
+    assert out == {
+        "links": ["/p/1", "/p/2"],
+        "first": "/p/1",
+        "mail": ["mail"],
+        "xpath": "mailto:a@b.c",
+    }
+
+
+def test_an_object_rule_with_an_output_keeps_the_at_sign_in_the_selector():
+    with pytest.raises(RuleError, match=r"^selector '\.card a@href' is not valid"):
+        extract(PAGE, {"links": {"selector": ".card a@href", "output": "text"}})
+
+
 def test_list_and_missing_values():
     out = extract(
         PAGE,

@@ -62,7 +62,9 @@ HOST = "The URL has a host that is not valid"
     [
         ("http://127.0.0.1:18084\\@example.com/", BAD_CHAR),
         ("http://169.254.169.254\\@example.com/latest/meta-data/", BAD_CHAR),
-        ("http://exa mple.com/", BAD_CHAR),
+        ("http://exa mple.com/", HOST),
+        ("http://example.com /", HOST),
+        ("http://example.com/a\u00a0b", BAD_CHAR),
         ("http://example.com/a\tb", BAD_CHAR),
         ("http://example.com/\x00", BAD_CHAR),
         ("http://example.com/\x85", BAD_CHAR),
@@ -97,6 +99,20 @@ def test_a_url_that_is_not_valid_fails(url, message):
 )
 def test_a_valid_url_passes(url):
     assert parse_scrape_params({"url": url}).url == url
+
+
+@pytest.mark.parametrize(
+    ("url", "encoded"),
+    [
+        (
+            "https://example.com/sch/i.html?_nkw=a b c&x=1",
+            "https://example.com/sch/i.html?_nkw=a%20b%20c&x=1",
+        ),
+        ("https://example.com/a b/c?d=e f#g h", "https://example.com/a%20b/c?d=e%20f#g%20h"),
+    ],
+)
+def test_a_space_in_the_url_is_percent_encoded(url, encoded):
+    assert parse_scrape_params({"url": url}).url == encoded
 
 
 @pytest.mark.parametrize("timeout", ["0", "999", "-1000", "abc", ""])
