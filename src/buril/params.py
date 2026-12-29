@@ -105,6 +105,8 @@ def parse_scrape_params(params: Mapping[str, str]) -> ScrapeParams:
     if params.get("extract_rules"):
         try:
             rules = json.loads(params["extract_rules"])
+            # JSON can hold a lone surrogate, which has no UTF-8 form for the answer.
+            json.dumps(rules, ensure_ascii=False).encode()
         except (ValueError, RecursionError) as exc:
             raise ParamError(f"extract_rules is not valid JSON: {exc}") from exc
 

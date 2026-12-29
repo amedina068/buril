@@ -160,7 +160,8 @@ def _output(el: Selector, rule: _Rule) -> Json:
     if not isinstance(output, str):
         raise RuleError(f"output {output!r} is not supported")
     if output.startswith("@"):
-        return el.attrib.get(output[1:])
+        # An XPath can select a text node, which has no attributes.
+        return el.attrib.get(output[1:]) if isinstance(el.root, etree._Element) else None
     if output == "html":
         return str(el.get())  # parsel types get() as Any. For HTML, it is a str.
     if output == "text":
@@ -175,12 +176,17 @@ def _text(el: Selector, *, clean: bool) -> str:
 
 
 def _itertext(element: etree._Element) -> Iterator[str]:
-    tag = element.tag if isinstance(element.tag, str) else ""
-    if tag.lower() in _SKIP_TEXT:
-        return
-    if isinstance(element.tag, str) and element.text:
-        yield element.text
-    for child in element:
-        yield from _itertext(child)
-        if child.tail:
-            yield child.tail
+    """Give the text in document order. No recursion, because a page can nest very deep."""
+    stack: list[etree._Element | str] = [element]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            yield item
+        # The tag of a comment is not a str. Its tail is already in the stack.
+        elif isinstance(item.tag, str) and item.tag.lower() not in _SKIP_TEXT:
+            if item.text:
+                yield item.text
+            for child in reversed(item):
+                if child.tail:
+                    stack.append(child.tail)
+                stack.append(child)

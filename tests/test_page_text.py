@@ -44,10 +44,18 @@ def test_return_page_text_keeps_the_status_and_refuses_binary_data(target):
         ('<meta charset="iso-8859-1"><p>café ✓</p>', "café ✓"),
         ("", ""),
         ("<!-- only a comment -->", ""),
+        # lxml refuses these characters when buril writes the text back.
+        ("<p>a\x01b&#1;c&#xFFFE;d</p><p>e\x0cf</p>", "abcd\ne f"),
     ],
 )
 def test_page_text(html, text):
     assert page_text(html) == text
+
+
+def test_page_text_keeps_the_text_inside_and_after_deep_elements():
+    # The default lxml parser stops at 255 levels and drops the rest of the page.
+    html = "<p>before</p>" + "<div>" * 1000 + "deep" + "</div>" * 1000 + "<p>after</p>"
+    assert page_text(html) == "before\ndeep\nafter"
 
 
 @pytest.mark.browser

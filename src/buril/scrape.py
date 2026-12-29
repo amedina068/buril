@@ -198,7 +198,9 @@ async def _scrape(p: ScrapeParams, headers: dict[str, str], proxy: fetch.Proxy |
     if ignored:
         out_headers["Spb-ignored-params"] = ",".join(ignored)
 
-    if p.page_text or (p.rules is not None and 200 <= result.status < 300):
+    # A 204 answer has no body, so it cannot hold the JSON of extract_rules.
+    has_rules = p.rules is not None and 200 <= result.status < 300 and result.status != 204
+    if p.page_text or has_rules:
         name = "return_page_text" if p.page_text else "extract_rules"
         if result.text is None:
             message = f"{name} needs a text response, and the target sent binary data"
@@ -265,13 +267,16 @@ _BLOCKS = {"address", "article", "aside", "blockquote", "br", "dd", "div", "dl",
 _BLOCKS |= {"footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li", "main"}
 _BLOCKS |= {"nav", "ol", "p", "pre", "section", "table", "td", "th", "title", "tr", "ul"}
 _WHITESPACE = re.compile(r"\s+")
+# lxml reads these characters from a page, but it refuses them when buril sets a text.
+_NOT_XML = re.compile(r"[\x00-\x08\x0e-\x1f\ufffe\uffff]")
 
 
 def page_text(markup: str) -> str:
     """Return the text of a page with no script or style: one line for each block, no empty line."""
     # The text is UTF-8, so a charset in a meta tag must not change it. A parser is not
-    # thread-safe, so each call makes its own.
-    parser = lxml_html.HTMLParser(encoding="utf-8")
+    # thread-safe, so each call makes its own. With no huge_tree, the parser stops at 255
+    # levels of elements and drops the rest of the page. extract_rules also uses huge_tree.
+    parser = lxml_html.HTMLParser(encoding="utf-8", huge_tree=True)
     try:
         root = lxml_html.document_fromstring(markup.encode(), parser=parser)
     except etree.ParserError:  # A page with no element, for example an empty page.
@@ -280,7 +285,11 @@ def page_text(markup: str) -> str:
     # A line break in the source is a space. Only a block makes a new line.
     for element in root.iter():
         block = "\n" if element.tag in _BLOCKS else ""
-        element.text = block + _WHITESPACE.sub(" ", element.text or "")
-        element.tail = block + _WHITESPACE.sub(" ", element.tail or "")
+        element.text = block + _one_line(element.text)
+        element.tail = block + _one_line(element.tail)
     lines = (" ".join(line.split()) for line in root.text_content().splitlines())
     return "\n".join(line for line in lines if line)
+
+
+def _one_line(text: str | None) -> str:
+    return _NOT_XML.sub("", _WHITESPACE.sub(" ", text or ""))
