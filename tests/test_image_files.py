@@ -1,5 +1,6 @@
 """Static checks of the container files. scripts/image-smoke.sh runs the image itself."""
 
+import os
 import re
 import shutil
 import subprocess
@@ -7,6 +8,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -166,3 +168,36 @@ def test_ci_pins_node_22_by_commit_sha():
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
     assert re.search(r"uses: actions/setup-node@[0-9a-f]{40} #", ci)
     assert "node-version: 22\n" in ci
+
+
+@pytest.mark.parametrize(
+    ("tag", "newest"),
+    [("v0.10.0", "true"), ("v0.9.1", "false"), ("v0.11.0-rc.1", "false"), ("v0.12.0", "true")],
+)
+def test_only_the_newest_release_tag_moves_latest(tmp_path, tag, newest):
+    def git(*args: str) -> None:
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run(["git", "-C", tmp_path, *identity, *args], check=True, env=env)
+
+    env = {"PATH": os.environ["PATH"], "GIT_CONFIG_GLOBAL": "/dev/null"}
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "a")
+    for name in ("v0.9.1", "v0.10.0", "v0.11.0-rc.1", "nightly"):
+        git("tag", name)
+    git("remote", "add", "origin", str(tmp_path))
+    script = ROOT / "scripts" / "newest-tag.sh"
+    done = subprocess.run(
+        [script, tag], cwd=tmp_path, env=env, capture_output=True, text=True, check=True
+    )
+    assert done.stdout == f"{newest}\n"
+
+
+def test_the_publish_workflow_moves_latest_only_for_the_newest_tag():
+    text = (ROOT / ".github/workflows/docker-publish.yml").read_text()
+    steps = yaml.safe_load(text)["jobs"]["publish"]["steps"]
+    newest = next(step for step in steps if step.get("id") == "newest")
+    assert "scripts/newest-tag.sh" in newest["run"]
+    push = next(step for step in steps if step.get("id") == "push")
+    lines = [line for line in push["with"]["tags"].splitlines() if "latest" in line]
+    assert len(lines) == 1
+    assert "steps.newest.outputs.newest == 'true' &&" in lines[0]

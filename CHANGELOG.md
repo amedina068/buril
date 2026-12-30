@@ -19,6 +19,7 @@ All notable changes to this project are in this file. The format follows [Keep a
 - A `Content-Type` with characters outside latin-1 gave 500. buril now removes these characters.
 - `country_code` now ignores the spaces around the value.
 - The setup URL is now valid when `BURIL_HOST` is an IPv6 address.
+- A new publish of an old release moved the `latest` image tag back to that release. Only the newest release now moves `latest`.
 - The warning about short env keys now also shows for a bind to `::`.
 - The log filter now finds a request whose host has a trailing dot.
 
