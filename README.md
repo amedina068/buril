@@ -166,7 +166,7 @@ Without `FORWARDED_ALLOW_IPS`, all clients have the IP of the reverse proxy. The
 
 Do not set `FORWARDED_ALLOW_IPS=*`. With `*`, any client can send a false `X-Forwarded-For` header and get around the login limit.
 
-`GET /health` answers `{"status": "ok"}` with no login. The image health check uses it. `GET /health?deep=1` needs the admin session cookie, else it returns 401. It shows the server memory and each browser: its state (`open` or `closing`), its pages since the launch, its open pages (`in_flight`), its process count and its RSS in bytes. Without `/proc`, the counts are `null`.
+`GET /health` answers `{"status": "ok"}` with no login. The image health check uses it. `HEAD /health` gives the same status with no body. `GET /health?deep=1` needs the admin session cookie, else it returns 401. It shows the server memory and each browser: its state (`open` or `closing`), its pages since the launch, its open pages (`in_flight`), its process count and its RSS in bytes. Without `/proc`, the counts are `null`.
 
 ## Settings
 

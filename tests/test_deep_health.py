@@ -2,6 +2,7 @@
 
 import json
 
+import httpx
 import pytest
 from test_admin_auth import ORIGIN, PASSWORD, login
 
@@ -26,6 +27,18 @@ def test_the_deep_check_needs_a_session_and_the_plain_check_does_not(owned):
     assert body["browsers"] == {"chromium": [], "camoufox": []}
     assert body["server"]["processes"] >= 1
     assert body["server"]["rss_bytes"] > 0
+
+
+def test_head_gives_the_status_of_get_with_no_body(owned):
+    # Some uptime monitors send HEAD.
+    plain = owned.head("/health")
+    assert (plain.status_code, plain.headers["content-type"]) == (200, "application/json")
+    assert owned.head("/health?deep=1").status_code == 401
+
+
+def test_head_health_sends_no_body_on_the_wire(live_server):
+    response = httpx.head(f"{live_server}/health")
+    assert (response.status_code, response.content) == (200, b"")
 
 
 def test_the_deep_check_shows_each_browser_with_its_processes(owned, monkeypatch):
