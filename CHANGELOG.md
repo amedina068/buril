@@ -4,6 +4,10 @@ All notable changes to this project are in this file. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-29
+
+This release has fixes for the scrape answers, the request log and the server start. It has no migration and no new setting. To upgrade, pull the new image and start it again.
+
 ### Fixed
 
 - `return_page_text` dropped the text after 255 levels of elements, with no error. The limit is now 2048 levels, the same as `extract_rules`.
@@ -169,7 +173,8 @@ Version 0.2.0 changes the product name from pyscrap to buril. Before you upgrade
 - pyscrap refuses a setting out of range when it starts, and prints the variable with a fix (exit 2). Examples are a concurrency below 1, a port above 65535 and a timeout of 0.
 - `wait` and `timeout` take ASCII digits only. pyscrap ignores a value with other characters or with more than 9 digits.
 
-[Unreleased]: https://github.com/amedina068/buril/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/amedina068/buril/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/amedina068/buril/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/amedina068/buril/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/amedina068/buril/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/amedina068/pyscrap/compare/v0.1.0...v0.1.1
