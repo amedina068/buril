@@ -22,6 +22,7 @@ All notable changes to this project are in this file. The format follows [Keep a
 - A new publish of an old release moved the `latest` image tag back to that release. Only the newest release now moves `latest`.
 - The warning about short env keys now also shows for a bind to `::`.
 - The log filter now finds a request whose host has a trailing dot.
+- `HEAD /health` gave 405. It now gives the same status as `GET /health`, with no body.
 
 ### Security
 

@@ -195,6 +195,7 @@ def _give_back(conn: sqlite3.Connection, key_id: int, month: str) -> None:
 
 
 @router.get("/health")
+@router.head("/health", include_in_schema=False)
 async def health(request: Request, *, deep: bool = False) -> dict[str, object]:
     """Answer ok. With deep=1, the owner also gets the browsers and the memory of the server."""
     if not deep:
