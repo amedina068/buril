@@ -32,7 +32,7 @@ from playwright.async_api import (
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 
-from . import egress
+from . import charset, egress
 from .config import settings
 from .guard import (  # noqa: F401 (re-exports)
     HOST_CACHE_MAX,
@@ -347,12 +347,19 @@ async def fetch_http(
             # The answer of buril sends this header, and a header must be latin-1.
             content_type = response.headers.get("content-type") or ""
             content_type = content_type.encode("latin-1", "ignore").decode("latin-1")
+            text = None
+            if name := charset.of_page(content_type, response.content):
+                text = response.content.decode(name, "replace")
+                # With no charset here, the answer of buril says UTF-8.
+                content_type = content_type and f"{content_type.rstrip('; ')}; charset={name}"
+            elif is_text(content_type):
+                text = response.text
             return Result(
                 status=response.status_code,
                 url=browser_form(current),
                 content=response.content,
                 content_type=content_type,
-                text=response.text if is_text(content_type) else None,
+                text=text,
                 initial_status=first_status,
             )
         raise FetchError(f"more than {MAX_REDIRECTS} redirects")

@@ -8,6 +8,7 @@ All notable changes to this project are in this file. The format follows [Keep a
 
 - `return_page_text` dropped the text after 255 levels of elements, with no error. The limit is now 2048 levels, the same as `extract_rules`.
 - `return_page_text` gave 500 for a page with a control character. buril now removes the character.
+- With `render_js=false`, a page with its charset only in a meta tag lost its accents, for example an ISO-8859-1 page. If the page is not valid UTF-8, buril now reads it with this charset. The `Content-Type` of the answer also names the charset.
 - `extract_rules` gave 400 with "nested too deeply" for a page with many levels of elements. The rules were correct.
 - `extract_rules` with an XPath that selects text and an `@attr` output gave 500. The value is now `null`.
 - A 204 answer with `extract_rules` sent a body, which broke the connection of the client. The answer now has no body.

@@ -41,7 +41,8 @@ BINARY = bytes(range(256))
 class TargetServer:
     """Serves /html, /slow, /hold, /stall, /status/<n>, /binary, /redirect, /embed, /challenge.
 
-    /type sends the page with the Content-Type in `ct`, as UTF-8 bytes.
+    /type sends the page with the Content-Type in `ct`, as UTF-8 bytes. With `body`, it
+    sends this HTML as latin-1 bytes.
     """
 
     def __init__(self) -> None:
@@ -97,7 +98,8 @@ class TargetServer:
                 elif parts.path == "/redirect":
                     self._send(302, b"", "text/plain", {"Location": query.get("to", ["/html"])[0]})
                 elif parts.path == "/type":
-                    self._send(200, HTML, query["ct"][0].encode().decode("latin-1"))
+                    page = query["body"][0].encode("latin-1") if "body" in query else HTML
+                    self._send(200, page, query["ct"][0].encode().decode("latin-1"))
                 elif parts.path == "/embed":
                     # A page that loads a script from the URL in `src`.
                     src = html.escape(query.get("src", [""])[0])
