@@ -18,6 +18,7 @@ All notable changes to this project are in this file. The format follows [Keep a
 - A redirect to a URL that is not valid now gives a target error, not an internal error of buril.
 - A `Content-Type` with characters outside latin-1 gave 500. buril now removes these characters.
 - `country_code` now ignores the spaces around the value.
+- When the queue of the request log was full, buril lost rows with no message. The server log now has a warning with the number of lost rows, at most one time each minute.
 - The setup URL is now valid when `BURIL_HOST` is an IPv6 address.
 - A new publish of an old release moved the `latest` image tag back to that release. Only the newest release now moves `latest`.
 - The warning about short env keys now also shows for a bind to `::`.
