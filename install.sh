@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install buril with Docker: run the image on 127.0.0.1:8080 and print the setup URL.
 # Usage: install.sh [--non-interactive] [--dry-run]
-# BURIL_VERSION pins a release, for example BURIL_VERSION=0.2.1. The default is latest.
+# BURIL_VERSION pins a release, for example BURIL_VERSION=0.2.2. The default is latest.
 set -euo pipefail
 
 NAME=buril
