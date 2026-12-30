@@ -219,3 +219,10 @@ def test_a_lone_surrogate_in_extract_rules_gives_400_before_the_fetch(target):
     assert response.status_code == 400
     assert response.json()["message"].startswith("extract_rules is not valid JSON")
     assert target.requests == []
+
+
+@pytest.mark.parametrize("body", ['{"a": 1}', "[1, 2]"])
+@pytest.mark.parametrize("rule", ["h1", "//h1"])
+def test_rules_on_a_json_body_name_the_real_problem(body, rule):
+    with pytest.raises(RuleError, match=r"^extract_rules needs an HTML page, and the target sent"):
+        extract(body, {"a": rule})

@@ -62,6 +62,8 @@ def extract(html: str, rules: Json, base_url: str | None = None) -> dict[str, Js
     if not isinstance(rules, dict):
         raise RuleError("extract_rules must be a JSON object")
     root = _Selector(text=html, base_url=base_url or "")
+    if rules and root.type == "json":
+        raise RuleError("extract_rules needs an HTML page, and the target sent JSON")
     try:
         return _apply(root, rules)
     except RecursionError:

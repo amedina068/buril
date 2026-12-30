@@ -10,6 +10,7 @@ All notable changes to this project are in this file. The format follows [Keep a
 - `return_page_text` gave 500 for a page with a control character. buril now removes the character.
 - `extract_rules` gave 400 with "nested too deeply" for a page with many levels of elements. The rules were correct.
 - `extract_rules` with an XPath that selects text and an `@attr` output gave 500. The value is now `null`.
+- `extract_rules` on a JSON answer gave 400 with a message about a selector that is not valid. The message now says that the target sent JSON.
 - A 204 answer with `extract_rules` sent a body, which broke the connection of the client. The answer now has no body.
 - A lone surrogate in `extract_rules` gave 500 after the fetch. It now gives 400 before the fetch.
 - With `render_js=false`, a redirect to a URL with a raw space gave 400. buril now sends the space as `%20`.
