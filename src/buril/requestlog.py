@@ -1,7 +1,7 @@
 """The request log. run_scrape puts one row on a bounded queue on every exit.
 
 One writer task inserts the rows through the write executor, so a scrape never
-waits for the database. A row that is lost (a full queue or a failed insert) is counted.
+waits for the database. A row that is lost (a full queue or a failed insert) is counted and logged.
 """
 
 import asyncio
@@ -23,6 +23,7 @@ log = logging.getLogger("buril")
 QUEUE_SIZE = 10_000
 BATCH_SIZE = 100
 BATCH_WINDOW = 1.0  # seconds that a batch stays open after its first row
+WARN_EVERY = 60.0  # seconds between two warnings about a full queue
 COLUMNS = [
     "created_at",
     "key_id",
@@ -52,8 +53,23 @@ class _Writer:
         self.database = database
         self.queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(size)
         self.dropped = 0
+        self.not_warned = 0  # The rows that the full queue lost since the last warning.
+        self.quiet_until = 0.0
         self.draining = False
         self.tasks = [asyncio.create_task(self._write_loop()), asyncio.create_task(self._purge())]
+
+    def lose(self) -> None:
+        """Count a row that the full queue lost."""
+        self.dropped += 1
+        self.not_warned += 1
+        self.warn()
+
+    def warn(self, *, now: bool = False) -> None:
+        """Log the lost rows at most one time each minute, so a full queue cannot fill the log."""
+        if self.not_warned and (now or time.monotonic() >= self.quiet_until):
+            log.warning("the request log queue was full, so the log lost %d rows", self.not_warned)
+            self.not_warned = 0
+            self.quiet_until = time.monotonic() + WARN_EVERY
 
     async def _purge(self) -> None:
         while True:
@@ -79,6 +95,7 @@ class _Writer:
                 await self._insert_one_by_one(batch)
             for _ in batch:
                 self.queue.task_done()
+            self.warn()
 
     async def _insert_one_by_one(self, batch: list[dict[str, Any]]) -> None:
         """Retry each row in its own transaction, so one bad row loses only itself."""
@@ -135,7 +152,7 @@ def put(row: dict[str, Any]) -> None:
     try:
         _writer.queue.put_nowait({**row, "created_at": clock.iso(clock.now())})
     except asyncio.QueueFull:
-        _writer.dropped += 1
+        _writer.lose()
 
 
 def dropped() -> int:
@@ -161,6 +178,7 @@ async def stop(timeout: float = 5) -> None:
         await drain(timeout)
     except TimeoutError:
         log.warning("the request log lost %d rows at shutdown", _writer.queue.qsize())
+    _writer.warn(now=True)
     for task in _writer.tasks:
         task.cancel()
     await asyncio.gather(*_writer.tasks, return_exceptions=True)

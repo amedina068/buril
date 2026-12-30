@@ -1,5 +1,6 @@
 import asyncio
 import sqlite3
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -94,6 +95,29 @@ async def test_a_full_queue_drops_and_counts(writer):
     assert requestlog.dropped() == 1
     await requestlog.drain()
     assert len(await logged(writer)) == 2
+
+
+async def test_a_full_queue_warns_at_most_one_time_each_minute(writer, caplog):
+    await requestlog.stop()
+    requestlog.start(writer, size=1)
+
+    def lose(count: int) -> list[str]:
+        caplog.clear()
+        for _ in range(count):
+            requestlog.put(row())
+        return [r.getMessage() for r in caplog.records]
+
+    requestlog.put(row())
+    text = "the request log queue was full, so the log lost {} rows"
+    assert lose(3) == [text.format(1)]
+    assert 59 < requestlog._writer.quiet_until - time.monotonic() <= 60
+    requestlog._writer.quiet_until = 0  # The minute is over.
+    assert lose(1) == [text.format(3)]
+    assert lose(2) == []
+    # The rows of the last minute are not silent.
+    caplog.clear()
+    await requestlog.stop()
+    assert [r.getMessage() for r in caplog.records] == [text.format(2)]
 
 
 def test_the_lifespan_drains_the_queue_before_the_database_closes():
