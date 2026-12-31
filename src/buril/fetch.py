@@ -21,6 +21,7 @@ from curl_cffi.requests import Response as CurlResponse
 from curl_cffi.requests.exceptions import Timeout as CurlTimeout
 from playwright.async_api import (
     Browser,
+    BrowserContext,
     Page,
     Playwright,
     Request,
@@ -640,10 +641,14 @@ async def _get_browser() -> Browser:
         if _browser is None or not _browser.is_connected() or recycle.due(_browser):
             if _browser:
                 recycle.retire(_browser)  # Also a browser that crashed, so its processes end.
+            # A page can open popups with no end, and buril returns only the first page. In the
+            # Playwright headless shell, --block-new-web-contents makes each popup fail. Full
+            # Chromium ignores it. Then only the limit in close_context helps.
             # WebRTC UDP does not go through a proxy, so WebRTC sends no UDP at all.
-            # Full Chromium reads only the first switch. The Playwright headless shell
-            # reads only the second switch. Each build ignores the other switch.
+            # Full Chromium reads only --webrtc-ip-handling-policy. The headless shell reads
+            # only --force-webrtc-ip-handling-policy. Each build ignores the other switch.
             args = [
+                "--block-new-web-contents",
                 "--webrtc-ip-handling-policy=disable_non_proxied_udp",
                 "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
             ]
@@ -757,7 +762,21 @@ async def fetch_browser(
                 if curl:
                     await curl.close()
             finally:
-                await context.close()
+                await close_context(context, browser, recycle)
+
+
+async def close_context(context: BrowserContext, browser: Browser, recycle: Recycle) -> None:
+    """Close the context of a page. Retire the browser when the close does not end.
+
+    A hostile page can keep the browser so busy that it answers no command. Then the request
+    must still end, and the next request must get a new browser.
+    """
+    try:
+        async with asyncio.timeout(CLOSE_SECONDS):
+            await context.close()
+    except TimeoutError:
+        log.warning("a page did not close in %g s. buril starts a new browser.", CLOSE_SECONDS)
+        recycle.retire(browser)
 
 
 async def _check_final_url(final: str, url: str, deadline: float) -> None:

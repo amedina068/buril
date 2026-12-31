@@ -290,7 +290,7 @@ async def browse(
                 transport="camoufox",
             )
         finally:
-            await context.close()
+            await fetch.close_context(context, browser, recycle)
 
 
 async def _wait_past_challenge(page: Page, deadline: float) -> None:
