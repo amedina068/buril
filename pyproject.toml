@@ -29,8 +29,8 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
-    "httpx2==2.18.1",
-    "hypothesis==6.170.40",
+    "httpx2==2.18.2",
+    "hypothesis==6.178.0",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
