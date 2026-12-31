@@ -8,9 +8,10 @@ updates:
     cooldown: {default-days: 7}
     # A browser update can change the challenge pass rate. It gets its own pull request.
     # Run the browser tests and the image smoke before the merge.
+    # Dependabot uses the full name camoufox[geoip], so the pattern needs the star.
     groups:
       browsers:
-        patterns: ["playwright", "camoufox", "camoucat", "camoucore"]
+        patterns: ["playwright", "camoufox*", "camoucat", "camoucore"]
       python:
         patterns: ["*"]
 
@@ -37,6 +38,10 @@ updates:
       interval: weekly
     # Wait 7 days after a release, so that a bad release can be pulled first.
     cooldown: {default-days: 7}
+    # The image stays on Python 3.13 until the browser tests pass on a newer version.
+    # Dependabot still updates the digest of 3.13.
+    ignore:
+      - {dependency-name: "python", update-types: ["version-update:semver-major", "version-update:semver-minor"]}
     groups:
       docker:
         patterns: ["*"]
