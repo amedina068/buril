@@ -20,6 +20,12 @@ updates:
       interval: weekly
     # Wait 7 days after a release, so that a bad release can be pulled first.
     cooldown: {default-days: 7}
+    # eslint-plugin-jsx-a11y does not accept ESLint 10. typescript-eslint does not accept TypeScript 7.
+    # Remove an entry when its plugin accepts the new major version.
+    ignore:
+      - {dependency-name: "eslint", update-types: ["version-update:semver-major"]}
+      - {dependency-name: "@eslint/js", update-types: ["version-update:semver-major"]}
+      - {dependency-name: "typescript", update-types: ["version-update:semver-major"]}
     groups:
       web:
         patterns: ["*"]

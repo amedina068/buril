@@ -4,6 +4,12 @@ All notable changes to this project are in this file. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- The image build uses Node 26 for the admin app. The runtime image does not contain Node.
+- A source install accepts uv 0.14.x. The minimum is uv 0.13.4.
+- The admin app uses Base UI 1.10.0, TanStack Query 5.108.9 and lucide-react 1.96.0.
+
 ## [0.2.2] - 2026-12-29
 
 This release has fixes for the scrape answers, the request log and the server start. It has no migration and no new setting. To upgrade, pull the new image and start it again.
