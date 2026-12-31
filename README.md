@@ -26,7 +26,7 @@ buril is not affiliated with ScrapingBee. buril is compatible with the ScrapingB
 ### With Docker Compose or the install script
 
 - `install.sh` runs the image with the options of the quick start. It also drops all capabilities, sets `no-new-privileges`, and gives buril 30 s to stop. Then it prints the setup URL. Run `./install.sh --dry-run` to see the commands.
-- `docker compose -f docker-compose.image.yml up -d` runs the published image. Set `BURIL_VERSION=0.2.2` to pin a release.
+- `docker compose -f docker-compose.image.yml up -d` runs the published image. Set `BURIL_VERSION=0.2.3` to pin a release.
 - `docker compose up -d` builds the image from this checkout and runs it.
 
 All three bind to `127.0.0.1:8080` and set the same limits as the quick start.
@@ -212,7 +212,7 @@ To upgrade from pyscrap 0.1, read "Upgrade from pyscrap" in [INSTALL.md](INSTALL
 
 Back up the volume first. Add the same `-e` options that you used before. If you open buril with a host name, add `-e BURIL_ALLOWED_HOSTS=<that name>`. Without it, version 0.1.0 refuses login and setup with 421. buril migrates the database when it starts, and an older version refuses a newer database.
 
-Each release has an image tag with its version, for example `ghcr.io/amedina068/buril:0.2.2`. To pin a release, use that tag in place of the image name below.
+Each release has an image tag with its version, for example `ghcr.io/amedina068/buril:0.2.3`. To pin a release, use that tag in place of the image name below.
 
 ```sh
 docker pull ghcr.io/amedina068/buril

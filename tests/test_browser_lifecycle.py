@@ -198,3 +198,24 @@ async def test_a_recycled_chromium_leaves_no_process(monkeypatch, target):
         assert len(fetch.browser_processes()[marks[1]]) >= 2
     finally:
         await fetch.close_browser()
+
+
+async def test_a_page_that_does_not_close_gives_the_next_request_a_new_browser(
+    monkeypatch, chromium
+):
+    monkeypatch.setattr(fetch, "CLOSE_SECONDS", 0.05)
+
+    class StuckContext:
+        async def close(self) -> None:
+            await asyncio.Event().wait()
+
+    async with asyncio.timeout(2), page() as browser:
+        await fetch.close_context(StuckContext(), browser, fetch.recycle)
+    await soon(lambda: chromium.browsers[0].closed)
+    async with asyncio.timeout(2), page() as browser:
+        assert browser is not chromium.browsers[0]
+
+
+async def test_a_page_cannot_open_popups(monkeypatch, chromium):
+    async with page():
+        assert "--block-new-web-contents" in chromium.browsers[0].options["args"]

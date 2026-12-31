@@ -1,5 +1,5 @@
 # Run the published image: docker compose -f docker-compose.image.yml up -d
-# Set BURIL_VERSION to pin a release, for example BURIL_VERSION=0.2.2.
+# Set BURIL_VERSION to pin a release, for example BURIL_VERSION=0.2.3.
 # Version 0.2 also reads the old name PYSCRAP_VERSION.
 # The port binds to localhost only. To serve other hosts, put an HTTPS proxy in front.
 services:
